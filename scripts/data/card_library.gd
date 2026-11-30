@@ -32,13 +32,21 @@ const KIND_COLORS: Dictionary = {
 
 const CARDS: Array[Dictionary] = [
 	# 1차 진화 (Lv 8에 진화 카드만 나옴). 어떤 진화가 나올지는 차체의 evolution_ids가 정합니다.
-	# damage_mult / fire_rate_mult: 스탯 배율, fire_rate_cap: 진화 후 연사 상한(선택),
+	# damage_mult / fire_rate_mult / range_mult: 스탯 배율, fire_rate_cap: 진화 후 연사 상한(선택),
 	# params: 차체의 weapon_params를 덮어쓰는 무기 수치 ("weapon"을 바꾸면 발사 방식 자체가 바뀜), color: 대포 색
 	# --- 기본 대포
 	{"id": "evo_gatling", "kind": "evolution", "name": "개틀링", "weight": 1.0, "requires": "",
 		"desc": "연사 ×2.5, 공격력 ×0.55\n연사 상한 25발",
 		"damage_mult": 0.55, "fire_rate_mult": 2.5, "fire_rate_cap": 25.0, "color": Color(0.8, 0.78, 0.35),
 		"params": {"weapon": "projectile", "bullet_radius": 3.0}},
+	{"id": "evo_shotgun", "kind": "evolution", "name": "산탄포", "weight": 1.0, "requires": "",
+		"desc": "한 번에 탄 5발을 부채꼴로 발사\n발당 공격력 ×0.7, 사거리 ×0.8",
+		"damage_mult": 0.7, "range_mult": 0.8, "color": Color(0.75, 0.45, 0.4),
+		"params": {"weapon": "projectile", "pellets": 5, "spread": 30.0, "pierce": 0, "bullet_radius": 3.5}},
+	{"id": "evo_slug", "kind": "evolution", "name": "중포탄", "weight": 1.0, "requires": "",
+		"desc": "공격력 ×1.8, 연사 ×0.55\n큰 탄이 맞힌 적을 50 밀어냄\n(보스는 밀리지 않음)",
+		"damage_mult": 1.8, "fire_rate_mult": 0.55, "color": Color(0.45, 0.5, 0.6),
+		"params": {"weapon": "projectile", "bullet_radius": 9.0, "bullet_speed": 620.0, "knockback": 50.0}},
 	# --- 레이저 대포
 	{"id": "evo_laser_prism", "kind": "evolution", "name": "프리즘 레이저", "weight": 1.0, "requires": "",
 		"desc": "레이저가 3갈래로 갈라져\n동시에 3기를 조사\n공격력 ×0.7",

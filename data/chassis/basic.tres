@@ -19,7 +19,7 @@ weapon_params = {
 "splash": 0.0,
 "weapon": "projectile"
 }
-evolution_ids = PackedStringArray("evo_gatling")
+evolution_ids = PackedStringArray("evo_gatling", "evo_shotgun", "evo_slug")
 body_color = Color(0.7, 0.72, 0.78, 1)
 tags = PackedStringArray("hits", "projectile", "pierce")
 barrel_length = 0.75

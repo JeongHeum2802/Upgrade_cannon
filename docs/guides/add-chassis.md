@@ -24,7 +24,7 @@ description: Upgrade Cannon에 새 대포(차체)를 추가할 때 사용. 차�
 | `display_name`, `description` | 기지 로드아웃 카드에 나오는 이름과 설명 (한국어) |
 | `unlock_id` | 해금 작업장 항목 id. **반드시 `chassis_<id>`** (자동 플레이 봇이 이 이름으로 해금함). `""` 이면 처음부터 열림 |
 | `damage_mult`, `fire_rate_mult`, `range_mult`, `hp_mult` | 기본 스탯 배율 (기본 대포 = 1.0) |
-| `weapon_params` | `"weapon"` 키(발사 방식) + 무기별 수치. projectile: `bullet_speed`, `bullet_radius`, `splash`, `pierce`(추가로 뚫는 수) · laser: `targets`, `ramp_max`, `ramp_time`, `tick`, `pierce`(bool) |
+| `weapon_params` | `"weapon"` 키(발사 방식) + 무기별 수치. projectile: `bullet_speed`, `bullet_radius`, `splash`, `pierce`(추가로 뚫는 수), `pellets`(한 번에 쏘는 탄 수), `spread`(부채꼴 각도, 도), `knockback`(명중 시 밀어내는 거리 px) · laser: `targets`, `ramp_max`, `ramp_time`, `tick`, `pierce`(bool) |
 | `evolution_ids` | 진화 카드 id 3개 |
 | `starting_skill` | Q 칸 기본 스킬 키 (`CardLibrary.SKILL_INFO` 의 키). 지정하지 않으면 `barrage` |
 | `tags` | 무기 성질: `hits`(명중 판정 있음), `projectile`, `beam`, `sustained`, `area`, `pierce`. 카드의 `needs_tags` 와 맞춰 봅니다. 명중 판정이 있으면 `hits` 를 꼭 넣어야 화염탄·냉각·연쇄 번개가 나옵니다 |
@@ -64,7 +64,7 @@ description: Upgrade Cannon에 새 대포(차체)를 추가할 때 사용. 차�
 	"params": {"키": 값}, "tags": ["area"]},
 ```
 
-- `damage_mult`, `fire_rate_mult`: 스탯 배율. `fire_rate_cap`(선택): 진화 후 연사 상한.
+- `damage_mult`, `fire_rate_mult`, `range_mult`: 스탯 배율. `fire_rate_cap`(선택): 진화 후 연사 상한.
 - `params`: 차체 `weapon_params` 를 덮어씀. `"weapon"` 을 바꾸면 발사 방식 자체가 바뀝니다 (`beam` = 즉발 관통 사격).
 - `tags`: 진화로 더해지는 무기 태그 (`CannonRun.weapon_tags()`).
 - `color`: 진화 후 대포 색.

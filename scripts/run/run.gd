@@ -70,6 +70,7 @@ class Bullet:
 	var pierce: int = 0 ## 더 뚫고 지나갈 수 있는 적 수
 	var hits: Array = [] ## 이미 맞힌 적 (관통 중 같은 적을 두 번 맞히지 않게)
 	var split_gen: int = 0 ## 분열탄 파편 세대 (0 = 대포 탄, 1 = 파편, 2 = 연쇄 분열 파편)
+	var knockback: float = 0.0 ## 맞힌 적을 탄 진행 방향으로 밀어내는 거리(px, 중포탄). 보스는 밀리지 않음
 
 
 class Pickup:
@@ -276,7 +277,8 @@ func get_stat(id: String, extra: int = 0) -> float:
 			var v: float = cfg.base_range * pow(cfg.range_mult, lv)
 			v *= (1.0 - 0.05 * trait_count("trait_repair")) * chassis.range_mult
 			# 광선 확장 (레이저 기본 스킬): 잠시 사거리 +40% (상한을 넘어도 됨)
-			return minf(v, cfg.range_cap) * (1.4 if beam_expand_time > 0.0 else 1.0)
+			v = minf(v, cfg.range_cap) * float(evolution_def.get("range_mult", 1.0))
+			return v * (1.4 if beam_expand_time > 0.0 else 1.0)
 		"max_hp":
 			var v: float = cfg.base_max_hp * meta_hp_mult * chassis.hp_mult * pow(cfg.max_hp_mult, lv)
 			return v * (1.0 - 0.1 * trait_count("trait_greed"))
@@ -1049,6 +1051,8 @@ func _update_bullets(dt: float) -> void:
 				_damage(m, b.damage, b.crit, true, true)
 				if b.primary:
 					_apply_on_hit(m, b.damage)
+				if b.knockback > 0.0 and not m.dead and m.boss == "":
+					m.pos += b.vel.normalized() * b.knockback
 				if b.pierce > 0:
 					b.pierce -= 1
 					b.hits.append(m)
