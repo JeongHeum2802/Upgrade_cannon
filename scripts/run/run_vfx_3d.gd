@@ -41,6 +41,8 @@ class Layer:
 	var emit: PackedFloat32Array = PackedFloat32Array()
 	var col0: PackedColorArray = PackedColorArray()
 	var col1: PackedColorArray = PackedColorArray()
+	var buf: PackedFloat32Array = PackedFloat32Array() ## MultiMesh 버퍼 (변환 12 + 색 4 [+ 사용자 4])
+	var stride: int = 16
 
 	func alloc(c: int) -> void:
 		cap = c
@@ -57,6 +59,8 @@ class Layer:
 		col1.resize(c)
 		mm.instance_count = c
 		mm.visible_instance_count = 0
+		stride = 20 if mm.use_custom_data else 16
+		buf.resize(c * stride)
 
 
 var view: RunView3D
@@ -73,6 +77,8 @@ var _chunk: Layer ## 처치 파편, 흙 조각
 var _casing: Layer ## 탄피
 var _trail_mm: MultiMesh ## 탄 꼬리 (매 프레임 탄 목록에서 다시 그림)
 var _head_mm: MultiMesh ## 탄 머리 발광
+var _trail_buf: PackedFloat32Array = PackedFloat32Array()
+var _head_buf: PackedFloat32Array = PackedFloat32Array()
 var _muzzle_light: OmniLight3D
 var _boom_light: OmniLight3D
 var _cam_basis: Basis = Basis.IDENTITY
@@ -80,6 +86,10 @@ var _smoke_cd: float = 0.0
 var _casing_cd: float = 0.0
 var _quality: int = 2
 var _mult: float = 1.0
+## 한 프레임에 새로 만드는 이펙트 수 상한 (후반 무리에서 수백 번의 명중·처치가 몰려도 프레임이 버티게).
+## 상한을 넘은 사건은 이펙트 없이 지나갑니다. 품질 배율(_mult)을 곱해 씁니다.
+const BUDGET: Dictionary = {&"muzzle": 3, &"hit": 10, &"kill": 6, &"explode": 4}
+var _budget: Dictionary = {}
 
 
 func _ready() -> void:
@@ -88,9 +98,9 @@ func _ready() -> void:
 	var plane: PlaneMesh = PlaneMesh.new()
 	plane.size = Vector2.ONE
 	var ico: Mesh = _make_icosa()
-	_dot = _layer(quad, _add_mat(0, 2.2), Orient.BILLBOARD, 420)
+	_dot = _layer(quad, _add_mat(0, 2.2), Orient.BILLBOARD, 260)
 	_star = _layer(quad, _add_mat(2, 2.6), Orient.BILLBOARD, 80)
-	_streak = _layer(quad, _add_mat(1, 2.4), Orient.STREAK, 700)
+	_streak = _layer(quad, _add_mat(1, 2.4), Orient.STREAK, 420)
 	_streak.gravity = 22.0
 	_streak.drag = 1.5
 	_floor_flash = _layer(plane, _add_mat(0, 1.6), Orient.GROUND, 40)
@@ -101,7 +111,7 @@ func _ready() -> void:
 	_scorch.col_exp = 3.0
 	var puff_mat: ShaderMaterial = ShaderMaterial.new()
 	puff_mat.shader = PUFF_SHADER
-	_puff = _layer(ico, puff_mat, Orient.MESH, 320, true)
+	_puff = _layer(ico, puff_mat, Orient.MESH, 220, true)
 	_puff.gravity = -1.6
 	_puff.drag = 2.2
 	_puff.size_exp = 0.45
@@ -109,7 +119,7 @@ func _ready() -> void:
 	chunk_mat.vertex_color_use_as_albedo = true
 	chunk_mat.roughness = 0.85
 	chunk_mat.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
-	_chunk = _layer(ico, chunk_mat, Orient.MESH, 320)
+	_chunk = _layer(ico, chunk_mat, Orient.MESH, 220)
 	_chunk.gravity = 28.0
 	_chunk.drag = 0.4
 	_chunk.bounce = true
@@ -214,6 +224,11 @@ func _make_icosa() -> Mesh:
 func on_event(kind: StringName, pos: Vector2, dir: Vector2, size: float, color: Color) -> void:
 	if not view.is_processing():
 		return # 헤드리스 봇 시뮬레이션: 그리지 않음
+	var group: StringName = &"hit" if kind == &"hit_crit" else (&"muzzle" if kind == &"muzzle_heavy" else kind)
+	var left: int = int(_budget.get(group, 0))
+	if left <= 0:
+		return
+	_budget[group] = left - 1
 	match kind:
 		&"muzzle": _muzzle(dir, false)
 		&"muzzle_heavy": _muzzle(dir, true)
@@ -364,28 +379,13 @@ func _spawn(l: Layer, p: Vector3, v: Vector3, life: float, s0: float, s1: float,
 	l.col1[i] = c1
 
 
-func _remove(l: Layer, i: int) -> void:
-	var j: int = l.n - 1
-	if i != j:
-		l.pos[i] = l.pos[j]
-		l.vel[i] = l.vel[j]
-		l.axis[i] = l.axis[j]
-		l.life[i] = l.life[j]
-		l.max_life[i] = l.max_life[j]
-		l.size0[i] = l.size0[j]
-		l.size1[i] = l.size1[j]
-		l.spin[i] = l.spin[j]
-		l.emit[i] = l.emit[j]
-		l.col0[i] = l.col0[j]
-		l.col1[i] = l.col1[j]
-	l.n = j
-
-
 ## dt: 시뮬레이션 배속을 반영한 시간 (카드 선택 중에는 0이라 이펙트가 멈춤)
 func update(dt: float) -> void:
 	_cam_basis = view.camera.global_transform.basis
 	_smoke_cd -= dt
 	_casing_cd -= dt
+	for k in BUDGET:
+		_budget[k] = maxi(1, int(ceil(float(BUDGET[k]) * _mult)))
 	for l in [_dot, _star, _streak, _floor_flash, _scorch, _puff, _chunk, _casing]:
 		_update_layer(l, dt)
 	var lights_on: bool = _quality >= 2
@@ -398,62 +398,118 @@ func update(dt: float) -> void:
 	_update_bullets()
 
 
+## 살아 있는 파티클을 움직이고 앞쪽으로 모은 뒤(죽은 것은 건너뜀), MultiMesh 버퍼를 한 번에 씁니다.
+## 인스턴스마다 set_instance_* 를 부르는 것보다 훨씬 쌉니다. 배열은 지역 변수로 꺼내 쓰고 끝에 되돌려 놓습니다.
 func _update_layer(l: Layer, dt: float) -> void:
-	var i: int = 0
+	if l.n == 0:
+		if l.mm.visible_instance_count != 0:
+			l.mm.visible_instance_count = 0
+		return
+	var pos: PackedVector3Array = l.pos
+	var vel: PackedVector3Array = l.vel
+	var axis: PackedVector3Array = l.axis
+	var life: PackedFloat32Array = l.life
+	var ml: PackedFloat32Array = l.max_life
+	var s0: PackedFloat32Array = l.size0
+	var s1: PackedFloat32Array = l.size1
+	var spin: PackedFloat32Array = l.spin
+	var emit: PackedFloat32Array = l.emit
+	var c0: PackedColorArray = l.col0
+	var c1: PackedColorArray = l.col1
+	var buf: PackedFloat32Array = l.buf
+	var stride: int = l.stride
+	var custom: bool = stride == 20
 	var damp: float = exp(-l.drag * dt)
-	while i < l.n:
-		var lf: float = l.life[i] - dt
+	var g: float = l.gravity * dt
+	var orient: int = l.orient
+	var bounce: bool = l.bounce
+	var sx: float = l.size_exp
+	var cx: float = l.col_exp
+	var w: int = 0
+	for i in l.n:
+		var lf: float = life[i] - dt
 		if lf <= 0.0:
-			_remove(l, i)
 			continue
-		l.life[i] = lf
-		var v: Vector3 = l.vel[i]
-		var p: Vector3 = l.pos[i]
-		v.y -= l.gravity * dt
+		var v: Vector3 = vel[i]
+		v.y -= g
 		v *= damp
-		p += v * dt
-		if l.bounce and p.y < 0.05:
+		var p: Vector3 = pos[i] + v * dt
+		var sp: float = spin[i]
+		if bounce and p.y < 0.05:
 			p.y = 0.05
 			if v.y < 0.0:
 				v.y = -v.y * 0.35
 				v.x *= 0.55
 				v.z *= 0.55
-				l.spin[i] *= 0.6
-		l.pos[i] = p
-		l.vel[i] = v
-		i += 1
-	for k in l.n:
-		var t: float = 1.0 - l.life[k] / l.max_life[k]
-		var s: float = lerpf(l.size0[k], l.size1[k], pow(t, l.size_exp))
-		var c: Color = l.col0[k].lerp(l.col1[k], pow(t, l.col_exp))
-		l.mm.set_instance_transform(k, _xform(l, k, s, t))
-		l.mm.set_instance_color(k, c)
-		if l.mm.use_custom_data:
-			l.mm.set_instance_custom_data(k, Color(l.emit[k] * (1.0 - t), 0, 0, 0))
-	l.mm.visible_instance_count = l.n
-
-
-func _xform(l: Layer, k: int, s: float, _t: float) -> Transform3D:
-	var p: Vector3 = l.pos[k]
-	match l.orient:
-		Orient.BILLBOARD:
-			return Transform3D(_billboard(s), p)
-		Orient.STREAK:
-			var d: Vector3 = l.axis[k]
-			if d == Vector3.ZERO:
-				d = l.vel[k] * l.spin[k]
-				if d.length_squared() < 0.0001:
-					d = Vector3(0.01, 0, 0)
-			return _streak_xform(p, d, s)
-		Orient.GROUND:
-			return Transform3D(Basis(Vector3.UP, l.axis[k].x).scaled(Vector3.ONE * s), p)
-		_:
-			var age: float = l.max_life[k] - l.life[k]
-			var ax: Vector3 = l.axis[k]
-			if ax == Vector3.ZERO:
-				ax = Vector3.UP
-			var b: Basis = Basis(ax.normalized(), l.spin[k] * age)
-			return Transform3D(b.scaled(Vector3(s, s * 0.8, s * 0.9)), p)
+				sp *= 0.6
+		var mx: float = ml[i]
+		var ax: Vector3 = axis[i]
+		pos[w] = p
+		vel[w] = v
+		axis[w] = ax
+		life[w] = lf
+		ml[w] = mx
+		s0[w] = s0[i]
+		s1[w] = s1[i]
+		spin[w] = sp
+		emit[w] = emit[i]
+		c0[w] = c0[i]
+		c1[w] = c1[i]
+		var t: float = 1.0 - lf / mx
+		var s: float = lerpf(s0[w], s1[w], pow(t, sx))
+		var c: Color = c0[w].lerp(c1[w], pow(t, cx))
+		var xf: Transform3D
+		match orient:
+			Orient.BILLBOARD:
+				xf = Transform3D(_billboard(s), p)
+			Orient.STREAK:
+				var d: Vector3 = ax
+				if d == Vector3.ZERO:
+					d = v * sp
+					if d.length_squared() < 0.0001:
+						d = Vector3(0.01, 0, 0)
+				xf = _streak_xform(p, d, s)
+			Orient.GROUND:
+				xf = Transform3D(Basis(Vector3.UP, ax.x).scaled(Vector3.ONE * s), p)
+			_:
+				var rot_ax: Vector3 = ax.normalized() if ax != Vector3.ZERO else Vector3.UP
+				xf = Transform3D(Basis(rot_ax, sp * (mx - lf)).scaled(Vector3(s, s * 0.8, s * 0.9)), p)
+		var o: int = w * stride
+		var xb: Basis = xf.basis
+		buf[o] = xb.x.x
+		buf[o + 1] = xb.y.x
+		buf[o + 2] = xb.z.x
+		buf[o + 3] = xf.origin.x
+		buf[o + 4] = xb.x.y
+		buf[o + 5] = xb.y.y
+		buf[o + 6] = xb.z.y
+		buf[o + 7] = xf.origin.y
+		buf[o + 8] = xb.x.z
+		buf[o + 9] = xb.y.z
+		buf[o + 10] = xb.z.z
+		buf[o + 11] = xf.origin.z
+		buf[o + 12] = c.r
+		buf[o + 13] = c.g
+		buf[o + 14] = c.b
+		buf[o + 15] = c.a
+		if custom:
+			buf[o + 16] = emit[w] * (1.0 - t)
+		w += 1
+	l.n = w
+	l.pos = pos
+	l.vel = vel
+	l.axis = axis
+	l.life = life
+	l.max_life = ml
+	l.size0 = s0
+	l.size1 = s1
+	l.spin = spin
+	l.emit = emit
+	l.col0 = c0
+	l.col1 = c1
+	l.buf = buf
+	l.mm.buffer = buf
+	l.mm.visible_instance_count = w
 
 
 func _billboard(s: float) -> Basis:
@@ -479,6 +535,11 @@ func _update_bullets() -> void:
 	if run.evolution != "" or run.chassis.id != "basic":
 		tint = run.cannon_color().lerp(Color.WHITE, 0.25)
 		head_c = tint.lerp(Color.WHITE, 0.6)
+	if _trail_buf.size() != _trail_mm.instance_count * 16:
+		_trail_buf.resize(_trail_mm.instance_count * 16)
+		_head_buf.resize(_head_mm.instance_count * 16)
+	var tb: PackedFloat32Array = _trail_buf
+	var hb: PackedFloat32Array = _head_buf
 	var mdist: float = view.muzzle_dist()
 	var muzzle_y: float = view.muzzle_world(Vector3.RIGHT).y
 	for i in n:
@@ -506,9 +567,52 @@ func _update_bullets() -> void:
 			hc = Color(1.0, 0.8, 0.6) if b.crit else head_c
 			trail = minf(spd * 0.05, maxf(0.0, dist_m - mdist * 0.6))
 		trail = maxf(trail, w)
-		_trail_mm.set_instance_transform(i, _streak_xform(p, dir * trail, w))
-		_trail_mm.set_instance_color(i, Color(c.r, c.g, c.b, 0.95))
-		_head_mm.set_instance_transform(i, Transform3D(_billboard(w * 2.6), p))
-		_head_mm.set_instance_color(i, Color(hc.r, hc.g, hc.b, 1.0))
+		var o: int = i * 16
+		var xf: Transform3D
+		var col: Color
+		var xb: Basis
+		xf = _streak_xform(p, dir * trail, w)
+		col = Color(c.r, c.g, c.b, 0.95)
+		xb = xf.basis
+		tb[o] = xb.x.x
+		tb[o + 1] = xb.y.x
+		tb[o + 2] = xb.z.x
+		tb[o + 3] = xf.origin.x
+		tb[o + 4] = xb.x.y
+		tb[o + 5] = xb.y.y
+		tb[o + 6] = xb.z.y
+		tb[o + 7] = xf.origin.y
+		tb[o + 8] = xb.x.z
+		tb[o + 9] = xb.y.z
+		tb[o + 10] = xb.z.z
+		tb[o + 11] = xf.origin.z
+		tb[o + 12] = col.r
+		tb[o + 13] = col.g
+		tb[o + 14] = col.b
+		tb[o + 15] = col.a
+		xf = Transform3D(_billboard(w * 2.6), p)
+		col = Color(hc.r, hc.g, hc.b, 1.0)
+		xb = xf.basis
+		hb[o] = xb.x.x
+		hb[o + 1] = xb.y.x
+		hb[o + 2] = xb.z.x
+		hb[o + 3] = xf.origin.x
+		hb[o + 4] = xb.x.y
+		hb[o + 5] = xb.y.y
+		hb[o + 6] = xb.z.y
+		hb[o + 7] = xf.origin.y
+		hb[o + 8] = xb.x.z
+		hb[o + 9] = xb.y.z
+		hb[o + 10] = xb.z.z
+		hb[o + 11] = xf.origin.z
+		hb[o + 12] = col.r
+		hb[o + 13] = col.g
+		hb[o + 14] = col.b
+		hb[o + 15] = col.a
+	_trail_buf = tb
+	_head_buf = hb
+	if n > 0:
+		_trail_mm.buffer = tb
+		_head_mm.buffer = hb
 	_trail_mm.visible_instance_count = n
 	_head_mm.visible_instance_count = n
