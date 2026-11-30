@@ -1,0 +1,13 @@
+# Godot 4+ specific ignores
+.godot/
+/android/
+sim_out/
+
+# 작업 중 비교용 스크린샷 (PC 에만 둠)
+docs/**/*.png
+docs/**/*.png.import
+
+# 비교용 후보 폰트 (게임은 DoHyeon 만 씀, PC 에만 둠)
+assets/fonts/Jua-Regular.ttf*
+assets/fonts/BlackHanSans-Regular.ttf*
+assets/fonts/NotoSansKR-VF.ttf*

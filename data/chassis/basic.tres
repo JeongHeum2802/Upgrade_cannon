@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="ChassisDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/chassis_def.gd" id="1_ch"]
+
+[resource]
+script = ExtResource("1_ch")
+id = "basic"
+display_name = "기본 대포"
+description = "전방으로 탄환을 쏘는 기본 대포. 무난하고 진화 방향이 넓습니다."
+unlock_id = ""
+damage_mult = 1.0
+fire_rate_mult = 1.0
+range_mult = 1.0
+hp_mult = 1.0
+weapon_params = {
+"bullet_radius": 4.0,
+"bullet_speed": 820.0,
+"pierce": 2,
+"splash": 0.0,
+"weapon": "projectile"
+}
+evolution_ids = PackedStringArray("evo_howitzer", "evo_gatling", "evo_railgun")
+body_color = Color(0.7, 0.72, 0.78, 1)
+tags = PackedStringArray("hits", "projectile", "pierce")
+barrel_length = 0.75
+barrel_radius = 0.13

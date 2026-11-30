@@ -1,0 +1,54 @@
+extends Node
+## 모듈 5단계 증폭 효과 작동 시험: godot --headless --path . res://tools/sim/module_test.tscn
+## 각 효과가 실제로 일어난 횟수를 셉니다 (0이면 작동 안 함).
+
+
+func _ready() -> void:
+	MetaState.levels = {"chassis_laser": 1, "module_split": 1}
+	for ch in ["basic", "laser"]:
+		MetaState.selected_chassis = ch
+		var run: CannonRun = CannonRun.new()
+		add_child(run)
+		run.set_process(false)
+		run.view.set_process(false)
+		run.hud.set_process(false)
+		run.current_offer = []
+		run.pending_picks.clear()
+		run.module_slots = 5
+		if ch == "basic":
+			run.modules = {"mod_fire": 5, "mod_frost": 5, "mod_chain": 5, "mod_split": 5, "mod_explode": 5}
+		else:
+			run.modules = {"mod_lens": 5}
+		run.debug_spawn_stress(250)
+		# 단단한 적(엘리트 갑각충)도 섞어야 빙결·과집광이 일어남 (약한 적은 한 방에 죽음)
+		for i in 30:
+			run._spawn_monster("beetle", true, CannonRun.CANNON_POS + Vector2.from_angle(TAU * i / 30.0) * 600.0)
+		var frozen: int = 0
+		var gen2: int = 0
+		var burning_max: int = 0
+		var overfocus: int = 0
+		var ramp_max_seen: float = 0.0
+		for step in 60 * 25:
+			run.current_offer = []
+			run.cannon_hp = run.get_stat("max_hp")
+			run._sim(CannonRun.SIM_STEP)
+			var burning: int = 0
+			for m in run.monsters:
+				if m.frozen_time > 0.9:
+					frozen += 1
+				if m.burn_time > 0.0:
+					burning += 1
+			burning_max = maxi(burning_max, burning)
+			for b in run.bullets:
+				if b.split_gen == 2:
+					gen2 += 1
+			if run.laser_overfocus:
+				overfocus += 1
+			var wl: WeaponLaser = run.weapon as WeaponLaser
+			if wl != null:
+				ramp_max_seen = maxf(ramp_max_seen, wl.ramp_t)
+		print("ramp_t 최대 ", ramp_max_seen)
+		print("  대폭발 연쇄 %d회" % run.boom_chain_count)
+		print("%s: 빙결 시작 %d, 연쇄 분열 파편(스텝 누적) %d, 동시 화상 최대 %d, 과집광 스텝 %d, 처치 %d" % [ch, frozen, gen2, burning_max, overfocus, run.kills])
+		run.queue_free()
+	get_tree().quit()

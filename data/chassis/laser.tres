@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="ChassisDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/chassis_def.gd" id="1_ch"]
+
+[resource]
+script = ExtResource("1_ch")
+id = "laser"
+display_name = "레이저 대포"
+description = "한 대상에 레이저를 계속 조사합니다. 같은 대상을 오래 비출수록 피해가 2배까지 오르지만, 대상을 바꾸면 처음부터 다시 오릅니다. 탱커와 보스에 강하고 떼거리에 약합니다."
+unlock_id = "chassis_laser"
+damage_mult = 0.9
+fire_rate_mult = 1.0
+range_mult = 0.85
+hp_mult = 1.0
+weapon_params = {
+"pierce": false,
+"ramp_max": 2.0,
+"ramp_time": 2.0,
+"targets": 1,
+"tick": 0.2,
+"weapon": "laser"
+}
+evolution_ids = PackedStringArray("evo_laser_prism", "evo_laser_focus", "evo_laser_pierce")
+body_color = Color(0.45, 0.85, 0.95, 1)
+tags = PackedStringArray("hits", "beam", "sustained")
+starting_skill = "beam_expand"
+barrel_length = 0.95
+barrel_radius = 0.08

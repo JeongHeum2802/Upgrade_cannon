@@ -1,0 +1,860 @@
+# Upgrade Cannon 에셋 생성 스크립트 (Blender 5.x)
+# 실행: blender --background --factory-startup --python tools/blender/build_assets.py -- <출력 폴더>
+#
+# 규칙
+# - 모델마다 본체 메시 하나 + 발광 메시(<이름>_glow) 하나로 내보냅니다. 재질은 "Body"와 "Glow" 두 개뿐입니다.
+# - 색은 정점 색(COLOR_0, 선형)으로 들어갑니다. Godot 쪽에서 재질을 직접 붙입니다.
+# - 몬스터: 바닥 반경 약 1, 바닥 y=0, 앞쪽 = Blender -Y (= Godot +Z). Godot에서 반경(m)만큼 스케일합니다.
+# - 대포/환경: 실제 크기(m). 포탑과 포신은 +X 방향.
+
+import bpy
+import bmesh
+import math
+import random
+import sys
+import os
+from mathutils import Vector
+
+argv = sys.argv
+OUT = argv[argv.index("--") + 1] if "--" in argv and argv[argv.index("--") + 1] != "--icons" else os.path.join(os.path.dirname(__file__), "..", "..", "assets", "models")
+os.makedirs(OUT, exist_ok=True)
+
+
+def srgb(h):
+    h = h.lstrip("#")
+    c = [int(h[i:i + 2], 16) / 255.0 for i in (0, 2, 4)]
+    return tuple(x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in c)
+
+
+def reset():
+    bpy.ops.object.select_all(action="SELECT")
+    bpy.ops.object.delete()
+    for m in list(bpy.data.meshes):
+        bpy.data.meshes.remove(m)
+
+
+def mat(name, glow=False):
+    """정점 색(Col)을 Base Color로 쓰는 재질. glTF 내보내기가 정점 색을 재질별로 확실히 쓰게 합니다."""
+    m = bpy.data.materials.get(name)
+    if m is None:
+        m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    vc = nt.nodes.new("ShaderNodeVertexColor")
+    vc.layer_name = "Col"
+    nt.links.new(vc.outputs["Color"], bsdf.inputs["Base Color"])
+    if glow:
+        nt.links.new(vc.outputs["Color"], bsdf.inputs["Emission Color"])
+        bsdf.inputs["Emission Strength"].default_value = 1.0
+    return m
+
+
+MAT_BODY = mat("Body")
+MAT_GLOW = mat("Glow", glow=True)
+RNG = random.Random(7)
+
+
+def _finish(obj, color, glow, smooth, jitter):
+    me = obj.data
+    me.materials.clear()
+    me.materials.append(MAT_GLOW if glow else MAT_BODY)
+    attr = me.color_attributes.new("Col", "FLOAT_COLOR", "CORNER")
+    lin = srgb(color)
+    for poly in me.polygons:
+        f = 1.0 + RNG.uniform(-jitter, jitter)
+        c = (min(lin[0] * f, 1.0), min(lin[1] * f, 1.0), min(lin[2] * f, 1.0), 1.0)
+        for li in poly.loop_indices:
+            attr.data[li].color = c
+        poly.use_smooth = smooth
+    return obj
+
+
+def part(kind, loc=(0, 0, 0), scale=(1, 1, 1), color="#ffffff", rot=(0, 0, 0), glow=False,
+         smooth=False, jitter=0.05, seg=12, rings=8, subdiv=1, depth=2.0, r1=1.0, r2=0.0):
+    if kind == "cube":
+        bpy.ops.mesh.primitive_cube_add(size=2.0)
+    elif kind == "sphere":
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=seg, ring_count=rings, radius=1.0)
+    elif kind == "ico":
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=subdiv, radius=1.0)
+    elif kind == "cyl":
+        bpy.ops.mesh.primitive_cylinder_add(vertices=seg, radius=1.0, depth=depth)
+    elif kind == "cone":
+        bpy.ops.mesh.primitive_cone_add(vertices=seg, radius1=r1, radius2=r2, depth=depth)
+    elif kind == "torus":
+        bpy.ops.mesh.primitive_torus_add(major_segments=seg, minor_segments=6, major_radius=1.0, minor_radius=r2 or 0.2)
+    obj = bpy.context.active_object
+    obj.location = loc
+    obj.scale = scale
+    obj.rotation_euler = [math.radians(a) for a in rot]
+    return _finish(obj, color, glow, smooth, jitter)
+
+
+def rockify(obj, amount=0.15, seed=1):
+    r = random.Random(seed)
+    for v in obj.data.vertices:
+        v.co += Vector((r.uniform(-amount, amount), r.uniform(-amount, amount), r.uniform(-amount, amount)))
+    return obj
+
+
+def star(loc, size, color, normal_axis="-Y", thick=0.02):
+    """Y축을 향한 납작한 5각 별."""
+    me = bpy.data.meshes.new("star")
+    bm = bmesh.new()
+    pts = []
+    for i in range(10):
+        a = math.pi / 2 + i * math.pi / 5
+        rr = size if i % 2 == 0 else size * 0.42
+        pts.append(bm.verts.new((math.cos(a) * rr, 0.0, math.sin(a) * rr)))
+    face = bm.faces.new(pts)
+    ext = bmesh.ops.extrude_face_region(bm, geom=[face])
+    for v in [e for e in ext["geom"] if isinstance(e, bmesh.types.BMVert)]:
+        v.co.y += thick
+    bm.to_mesh(me)
+    bm.free()
+    obj = bpy.data.objects.new("star", me)
+    bpy.context.collection.objects.link(obj)
+    obj.location = loc
+    return _finish(obj, color, False, False, 0.0)
+
+
+def _join(objs, name):
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in objs:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]
+    if len(objs) > 1:
+        bpy.ops.object.join()
+    obj = bpy.context.active_object
+    obj.name = name
+    obj.data.name = name
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    obj.data.color_attributes.active_color = obj.data.color_attributes["Col"]
+    return obj
+
+
+def export(name):
+    # 발광 부품은 별도 메시로 둡니다. (한 메시에 재질 두 개면 내보내기에서 두 번째 재질의 정점 색이 흰색이 됨)
+    objs = [o for o in bpy.context.scene.objects if o.type == "MESH"]
+    glow = [o for o in objs if o.data.materials[0] == MAT_GLOW]
+    body = [o for o in objs if o not in glow]
+    parts = [_join(body, name)]
+    if glow:
+        parts.append(_join(glow, name + "_glow"))
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in parts:
+        o.select_set(True)
+    path = os.path.join(OUT, name + ".glb")
+    kw = dict(filepath=path, use_selection=True, export_format="GLB", export_yup=True,
+              export_apply=True, export_materials="EXPORT", export_animations=False)
+    for extra in ({"export_vertex_color": "MATERIAL"}, {"export_colors": True}, {}):
+        try:
+            bpy.ops.export_scene.gltf(**kw, **extra)
+            break
+        except TypeError:
+            continue
+    print("exported", path, sum(len(o.data.vertices) for o in parts), "verts")
+    reset()
+
+
+def bevel(obj, width, segments=2):
+    """스케일을 먼저 적용한 뒤 모서리를 둥글게 깎습니다."""
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    m = obj.modifiers.new("bevel", "BEVEL")
+    m.width = width
+    m.segments = segments
+    m.limit_method = "NONE"
+    bpy.ops.object.modifier_apply(modifier=m.name)
+    return obj
+
+
+def hang(pivot_loc, angle, builders):
+    """바깥(+Y 로컬)을 향하도록 부품들을 pivot 기준으로 돌려 놓습니다."""
+    objs = [b() for b in builders]
+    bpy.ops.object.empty_add(location=pivot_loc)
+    pivot = bpy.context.active_object
+    for o in objs:
+        o.parent = pivot
+    pivot.rotation_euler = (0, 0, angle - math.pi / 2)
+    bpy.context.view_layer.update()
+    for o in objs:
+        mw = o.matrix_world.copy()
+        o.parent = None
+        o.matrix_world = mw
+    bpy.data.objects.remove(pivot)
+
+
+# =====================================================================
+# 몬스터 (바닥 반경 ~1, 앞 = -Y)
+# =====================================================================
+
+def slime_body(color, light, eye_y=-0.84):
+    # 물방울 모양: 납작한 몸통 + 위로 솟은 꼭지
+    part("sphere", (0, 0, 0.7), (1.0, 1.0, 0.74), color, smooth=True, seg=20, rings=12, jitter=0.0)
+    part("sphere", (0, 0, 0.1), (1.05, 1.05, 0.16), color, smooth=True, seg=20, rings=6, jitter=0.0)
+    part("cone", (0, 0.08, 1.48), (0.42, 0.42, 0.36), color, seg=16, depth=2.0, r1=1.0, r2=0.05, rot=(10, 0, 0), smooth=True, jitter=0.0)
+    # 반투명한 느낌의 밝은 윗면과 하이라이트
+    part("sphere", (0, 0.05, 1.02), (0.72, 0.72, 0.36), light, smooth=True, seg=16, rings=8, jitter=0.0)
+    part("sphere", (-0.42, -0.42, 1.12), (0.2, 0.1, 0.13), "#f4fbff", smooth=True, jitter=0.0)
+    part("sphere", (-0.18, -0.52, 1.28), (0.06, 0.04, 0.05), "#ffffff", smooth=True, jitter=0.0)
+    # 눈과 입
+    for sx in (-1, 1):
+        part("sphere", (sx * 0.3, eye_y, 0.82), (0.11, 0.08, 0.17), "#15151c", smooth=True, jitter=0.0)
+        part("sphere", (sx * 0.27, eye_y - 0.06, 0.9), (0.04, 0.03, 0.05), "#ffffff", smooth=True, jitter=0.0)
+    part("sphere", (0, eye_y + 0.02, 0.6), (0.09, 0.05, 0.035), "#2a1a24", smooth=True, jitter=0.0)
+
+
+def build_slime():
+    slime_body("#3f8cff", "#7fb8ff")
+    export("slime")
+
+
+def build_slime_king():
+    slime_body("#ff6fae", "#ffa3cc")
+    for sx in (-1, 1):
+        part("sphere", (sx * 0.55, -0.72, 0.66), (0.13, 0.05, 0.08), "#ff4f8f", smooth=True, jitter=0.0)
+    gold = "#ffcc3a"
+    part("cyl", (0, 0.05, 1.5), (0.42, 0.42, 0.12), gold, seg=10, depth=2.0)
+    for i in range(5):
+        a = i * math.tau / 5 - math.pi / 2
+        part("cone", (math.cos(a) * 0.36, 0.05 + math.sin(a) * 0.36, 1.74), (0.12, 0.12, 0.15), gold, seg=4, depth=2.0)
+        part("ico", (math.cos(a) * 0.36, 0.05 + math.sin(a) * 0.36, 1.9), (0.05, 0.05, 0.05), gold)
+    part("ico", (0, -0.38, 1.5), (0.09, 0.05, 0.09), "#e8304a", glow=True)
+    export("slime_king")
+
+
+def build_zombie():
+    # 머리가 큰 블록형 좀비: 회녹색 피부, 갈색 옷
+    skin, dark_skin, hair = "#9db88b", "#7f9a6f", "#5b6e4e"
+    vest, shirt, pants, boots = "#6b4a33", "#8c6c4c", "#4a3627", "#2b1f17"
+    for sx in (-1, 1):
+        bevel(part("cube", (sx * 0.22, 0.05, 0.36), (0.15, 0.17, 0.36), pants), 0.03)
+        bevel(part("cube", (sx * 0.22, -0.04, 0.06), (0.17, 0.24, 0.07), boots), 0.03)
+    bevel(part("cube", (0, 0.05, 1.0), (0.42, 0.26, 0.34), shirt), 0.04)
+    bevel(part("cube", (0, 0.07, 1.04), (0.44, 0.26, 0.3), vest), 0.04)
+    part("cube", (0.0, -0.205, 1.0), (0.1, 0.02, 0.28), shirt)  # 조끼 틈
+    part("cube", (0.25, -0.215, 0.86), (0.08, 0.02, 0.06), dark_skin)  # 찢어진 곳
+    bevel(part("cube", (0, 0.05, 0.7), (0.44, 0.28, 0.05), "#2f2118"), 0.02)
+    # 큰 머리
+    bevel(part("cube", (0, 0.0, 1.78), (0.42, 0.4, 0.42), skin), 0.06)
+    bevel(part("cube", (0, 0.04, 2.2), (0.43, 0.38, 0.05), hair), 0.03)
+    part("cube", (0.25, -0.41, 2.02), (0.1, 0.02, 0.06), hair)
+    for sx in (-1, 1):
+        part("cube", (sx * 0.17, -0.41, 1.86), (0.1, 0.02, 0.08), "#1b1414")
+        part("cube", (sx * 0.17, -0.425, 1.87), (0.04, 0.01, 0.035), "#ffe36a", glow=True)
+    part("cube", (0, -0.41, 1.6), (0.18, 0.02, 0.07), "#2b1418")  # 벌린 입
+    for tx in (-0.1, 0.0, 0.1):
+        part("cube", (tx, -0.425, 1.65), (0.03, 0.01, 0.025), "#f2ead0")
+    # 앞으로 뻗은 팔
+    for sx in (-1, 1):
+        bevel(part("cube", (sx * 0.55, -0.32, 1.18), (0.12, 0.38, 0.12), shirt), 0.03)
+        bevel(part("cube", (sx * 0.55, -0.12, 1.18), (0.13, 0.14, 0.13), vest), 0.03)
+        bevel(part("cube", (sx * 0.55, -0.78, 1.18), (0.11, 0.1, 0.11), skin), 0.03)
+    export("zombie")
+
+
+def golem_parts(scale=1.0, crystals=False):
+    # 각진 돌 블록 골렘: 베이지 회색 돌, 청록 눈, 가슴의 마름모 코어
+    s = scale
+    stone, dark, light, moss = "#a59c8b", "#7b7366", "#bdb4a2", "#7f9a52"
+    core = "#22d6ff"
+    for sx in (-1, 1):
+        bevel(part("cube", (sx * 0.4 * s, 0.05, 0.36 * s), (0.25 * s, 0.27 * s, 0.36 * s), dark), 0.04 * s)
+    bevel(part("cube", (0, 0.05, 1.0 * s), (0.62 * s, 0.42 * s, 0.32 * s), stone), 0.06 * s)
+    bevel(part("cube", (0, 0.05, 1.5 * s), (0.78 * s, 0.5 * s, 0.34 * s), light), 0.07 * s)
+    bevel(part("cube", (0, -0.05, 2.0 * s), (0.3 * s, 0.28 * s, 0.24 * s), stone), 0.05 * s)
+    for sx in (-1, 1):
+        part("cube", (sx * 0.12 * s, -0.05 - 0.29 * s, 2.02 * s), (0.06 * s, 0.02 * s, 0.035 * s), core, glow=True)
+    # 어깨, 팔, 주먹
+    for sx in (-1, 1):
+        bevel(part("cube", (sx * 1.0 * s, 0.0, 1.62 * s), (0.34 * s, 0.36 * s, 0.3 * s), stone), 0.06 * s)
+        bevel(part("cube", (sx * 1.05 * s, -0.05, 1.08 * s), (0.24 * s, 0.24 * s, 0.3 * s), dark), 0.04 * s)
+        bevel(part("cube", (sx * 1.08 * s, -0.12, 0.5 * s), (0.32 * s, 0.32 * s, 0.3 * s), light), 0.06 * s)
+        part("cube", (sx * 0.98 * s, 0.05, 1.94 * s), (0.22 * s, 0.2 * s, 0.03 * s), moss)
+    part("cube", (0.2 * s, 0.15, 1.86 * s), (0.3 * s, 0.25 * s, 0.03 * s), moss)
+    # 마름모 코어와 빛나는 균열
+    front = 0.05 - 0.5 * s
+    part("cube", (0, front - 0.02 * s, 1.5 * s), (0.15 * s, 0.05 * s, 0.15 * s), core, glow=True, rot=(0, 45, 0))
+    for a in (30, 150, 210, 330):
+        x = math.cos(math.radians(a)) * 0.26 * s
+        z = 1.5 * s + math.sin(math.radians(a)) * 0.2 * s
+        part("cube", (x, front - 0.005, z), (0.09 * s, 0.01 * s, 0.012 * s), core, glow=True, rot=(0, -a, 0))
+    if crystals:
+        spots = [(0, 0.5, 1.85, 0, 0), (-0.45, 0.45, 1.75, -25, 0), (0.45, 0.45, 1.75, 25, 0),
+                 (-1.0, 0.1, 1.95, -30, 10), (1.0, 0.1, 1.95, 30, 10), (0, 0.25, 2.25, 0, -15)]
+        for x, y, z, ry, rx in spots:
+            part("cone", (x * s, y * s, z * s), (0.13 * s, 0.13 * s, 0.38 * s), core, seg=5, depth=2.0,
+                 rot=(rx - 20, ry, 0), glow=True)
+        for sx in (-1, 1):
+            part("cube", (sx * 1.08 * s, -0.12 - 0.33 * s, 0.55 * s), (0.07 * s, 0.03 * s, 0.07 * s), core, glow=True, rot=(0, 45, 0))
+
+
+def build_golem():
+    golem_parts(0.82)
+    export("golem")
+
+
+def build_golem_boss():
+    golem_parts(1.0, crystals=True)
+    export("golem_boss")
+
+
+def build_mage():
+    # 짙은 보라 두건, 그림자 진 얼굴에 빛나는 눈, 보라 수정 지팡이
+    robe, hood, trim = "#4b2d70", "#3a2158", "#7d58b8"
+    part("cone", (0, 0, 0.8), (0.8, 0.8, 0.8), robe, seg=10, depth=2.0, r1=1.0, r2=0.35)
+    part("torus", (0, 0, 0.08), (0.78, 0.78, 0.78), trim, seg=12, r2=0.05)
+    part("cyl", (0, 0, 1.22), (0.4, 0.4, 0.05), trim, seg=10)
+    part("sphere", (0, 0, 1.6), (0.48, 0.42, 0.38), robe, seg=10, rings=6)
+    part("cone", (0, 0.1, 2.12), (0.46, 0.46, 0.5), hood, seg=10, depth=2.0, r1=1.0, r2=0.0, rot=(-18, 0, 0))
+    part("sphere", (0, -0.18, 1.88), (0.37, 0.31, 0.33), hood, seg=10, rings=6)
+    part("sphere", (0, -0.37, 1.85), (0.25, 0.12, 0.25), "#0d0714", seg=10, rings=6, smooth=True)
+    for sx in (-1, 1):
+        part("ico", (sx * 0.09, -0.48, 1.88), (0.05, 0.03, 0.035), "#ffe78a", glow=True)
+    part("cyl", (0.66, -0.32, 1.22), (0.045, 0.045, 1.22), "#4a3020", seg=6)
+    for rz in (0, 120, 240):
+        part("cone", (0.66, -0.32, 2.5), (0.06, 0.06, 0.12), "#4a3020", seg=4, depth=2.0, rot=(25, 0, rz))
+    part("cone", (0.66, -0.32, 2.72), (0.13, 0.13, 0.22), "#c46bff", seg=4, depth=2.0, glow=True)
+    part("cone", (0.66, -0.32, 2.42), (0.13, 0.13, 0.08), "#c46bff", seg=4, depth=2.0, glow=True, rot=(180, 0, 0))
+    part("sphere", (0.55, -0.32, 1.45), (0.11, 0.11, 0.11), "#3a2158", seg=8, rings=5)
+    export("mage")
+
+
+# =====================================================================
+# 대포 (실제 크기 m, 포신 방향 +X)
+# =====================================================================
+
+def build_cannon_base():
+    stone, dark, light = "#a29d92", "#77726a", "#bcb7aa"
+    # 대포 주변 흙바닥
+    for rad, z, col, ph in ((1.75, 0.004, "#a6875a", 0.0), (1.15, 0.01, "#957853", 1.7)):
+        dirt = part("cyl", (0, 0, z), (rad, rad, 0.004), col, seg=32, jitter=0.0)
+        for v in dirt.data.vertices:
+            a = math.atan2(v.co.y, v.co.x)
+            f = 1.0 + 0.1 * math.sin(3 * a + ph) + 0.06 * math.sin(7 * a + 1.0 + ph)
+            v.co.x *= f
+            v.co.y *= f
+    # 벽돌 두 줄 원형 벽
+    part("cyl", (0, 0, 0.2), (0.66, 0.66, 0.2), dark, seg=20)
+    for row, (z, off) in enumerate([(0.12, 0.0), (0.32, 0.5)]):
+        for i in range(16):
+            a = (i + off) * math.tau / 16
+            bevel(part("cube", (math.cos(a) * 0.72, math.sin(a) * 0.72, z), (0.07, 0.13, 0.09),
+                       light if (i + row) % 3 == 0 else stone, rot=(0, 0, math.degrees(a)), jitter=0.06), 0.015)
+    for i in range(16):
+        a = i * math.tau / 16
+        bevel(part("cube", (math.cos(a) * 0.7, math.sin(a) * 0.7, 0.45), (0.12, 0.14, 0.04), light,
+                   rot=(0, 0, math.degrees(a)), jitter=0.05), 0.012)
+    part("cyl", (0, 0, 0.42), (0.58, 0.58, 0.02), "#5a554e", seg=16)
+    # 벽에 걸린 빨간 별 깃발 4개 (로컬 +Y = 바깥)
+    for i in range(4):
+        a = math.radians(45 + 90 * i)
+        hang((math.cos(a) * 0.8, math.sin(a) * 0.8, 0), a, [
+            lambda: part("cube", (0, 0, 0.29), (0.15, 0.012, 0.15), "#c92a2a", jitter=0.02),
+            lambda: part("cone", (0, 0, 0.1), (0.15, 0.012, 0.05), "#c92a2a", seg=3, depth=2.0, rot=(0, 180, 0), jitter=0.0),
+            lambda: part("cube", (0, 0.002, 0.44), (0.17, 0.02, 0.025), "#e3b53a", jitter=0.0),
+            lambda: part("cube", (-0.15, 0.002, 0.29), (0.012, 0.016, 0.15), "#e3b53a", jitter=0.0),
+            lambda: part("cube", (0.15, 0.002, 0.29), (0.012, 0.016, 0.15), "#e3b53a", jitter=0.0),
+            lambda: _star_out((0, 0.014, 0.28), 0.08, "#ffd23f"),
+        ])
+    export("cannon_base")
+
+
+def _star_out(loc, size, color):
+    # star()는 -Y에서 +Y로 두께를 줍니다. 바깥(+Y) 면에서 보이도록 그대로 둡니다.
+    return star(loc, size, color)
+
+
+def build_cannon_turret():
+    # 둥근 주황 몸체 + 검은 원형 받침 + 검은 해치 (터렛 원점 = Godot _turret, y 0.55)
+    orange, trim = "#ee8126", "#232327"
+    part("sphere", (0, 0, -0.06), (0.44, 0.44, 0.16), trim, seg=20, rings=8, smooth=True, jitter=0.0)
+    part("cyl", (0, 0, -0.12), (0.5, 0.5, 0.04), trim, seg=20, jitter=0.0)
+    bevel(part("cube", (-0.04, 0, 0.2), (0.36, 0.3, 0.2), orange, jitter=0.0), 0.12, 4)
+    bevel(part("cube", (-0.1, 0, 0.38), (0.24, 0.22, 0.06), orange, jitter=0.0), 0.05, 3)
+    part("cyl", (-0.12, 0, 0.45), (0.08, 0.08, 0.03), trim, seg=12, jitter=0.0)
+    part("cyl", (0.3, 0, 0.15), (0.14, 0.14, 0.08), trim, seg=14, rot=(0, 90, 0), jitter=0.0)
+    for o in bpy.context.scene.objects:
+        if o.type == "MESH":
+            for p in o.data.polygons:
+                p.use_smooth = True
+    export("cannon_turret")
+
+
+def build_cannon_barrel():
+    # 길이 1(x 0~1), 반경 1. Godot에서 (길이, 반경, 반경)으로 스케일합니다.
+    black, ring = "#1f1f23", "#34343b"
+    # 회전한 원통: scale = (반경, 반경, 길이/2)
+    part("cyl", (0.5, 0, 0), (0.85, 0.85, 0.45), black, seg=16, rot=(0, 90, 0), smooth=True, jitter=0.0)
+    part("cyl", (0.06, 0, 0), (1.08, 1.08, 0.07), ring, seg=16, rot=(0, 90, 0), jitter=0.0)
+    part("cyl", (0.5, 0, 0), (0.98, 0.98, 0.04), ring, seg=16, rot=(0, 90, 0), jitter=0.0)
+    part("cone", (0.9, 0, 0), (1.0, 1.0, 0.07), ring, seg=16, depth=2.0, r1=0.95, r2=1.25, rot=(0, 90, 0), jitter=0.0)
+    part("cyl", (0.98, 0, 0), (1.22, 1.22, 0.03), ring, seg=16, rot=(0, 90, 0), jitter=0.0)
+    export("cannon_barrel")
+
+
+# =====================================================================
+# 환경 (실제 크기 m)
+# =====================================================================
+
+def build_tree_round():
+    part("cyl", (0, 0, 0.8), (0.17, 0.17, 0.8), "#6e4a2e", seg=7)
+    part("cyl", (0.3, 0, 1.55), (0.07, 0.07, 0.4), "#6e4a2e", seg=6, rot=(0, 40, 0))
+    for (x, y, z, r, c) in [(0, 0, 2.2, 1.05, "#6f9a35"), (0.55, 0.2, 2.6, 0.8, "#8ab544"),
+                            (-0.5, -0.2, 2.45, 0.78, "#5d8a2f"), (0.05, -0.1, 3.05, 0.65, "#9cc452"),
+                            (0.25, -0.6, 2.15, 0.6, "#7aa83c")]:
+        rockify(part("ico", (x, y, z), (r, r, r * 0.88), c, subdiv=1, jitter=0.07), 0.08, int(z * 10))
+    export("tree_round")
+
+
+def build_tree_pine():
+    part("cyl", (0, 0, 0.5), (0.13, 0.13, 0.5), "#6a4329", seg=6)
+    for i, (z, r, h) in enumerate([(1.3, 1.0, 0.9), (2.1, 0.78, 0.8), (2.8, 0.55, 0.7), (3.4, 0.32, 0.5)]):
+        part("cone", (0, 0, z), (r, r, h), ["#2f6b33", "#3a7d3b", "#2f6b33", "#46904a"][i], seg=8, depth=2.0, jitter=0.08)
+    export("tree_pine")
+
+
+def build_bush():
+    for (x, y, z, r, c) in [(0, 0, 0.35, 0.5, "#6a9433"), (0.42, 0.1, 0.28, 0.38, "#80ac42"), (-0.38, -0.08, 0.26, 0.36, "#577f2b")]:
+        rockify(part("ico", (x, y, z), (r, r, r * 0.85), c, subdiv=1, jitter=0.07), 0.05, int(x * 10) + 3)
+    part("ico", (0.12, -0.4, 0.5), (0.07, 0.07, 0.07), "#ff5d6c")
+    part("ico", (-0.25, -0.3, 0.42), (0.06, 0.06, 0.06), "#ffffff")
+    export("bush")
+
+
+def build_rock():
+    rockify(part("ico", (0, 0, 0.35), (0.7, 0.55, 0.45), "#9a968c", subdiv=1, jitter=0.08), 0.1, 77)
+    rockify(part("ico", (0.5, 0.25, 0.2), (0.32, 0.3, 0.24), "#aca79c", subdiv=1, jitter=0.08), 0.06, 78)
+    part("ico", (-0.1, 0.05, 0.72), (0.35, 0.25, 0.06), "#6f9a4a", subdiv=1)
+    export("rock")
+
+
+def build_grass():
+    r = random.Random(5)
+    for i in range(6):
+        a = i * math.tau / 6 + r.uniform(-0.3, 0.3)
+        d = r.uniform(0.02, 0.1)
+        part("cone", (math.cos(a) * d, math.sin(a) * d, 0.16), (0.035, 0.035, 0.16), r.choice(["#93b84a", "#7fa63d", "#a9c95a"]),
+             seg=3, depth=2.0, rot=(r.uniform(-20, 20), r.uniform(-20, 20), 0), jitter=0.0)
+    export("grass")
+
+
+def build_flower():
+    part("cyl", (0, 0, 0.12), (0.012, 0.012, 0.12), "#5e9e3e", seg=4, jitter=0.0)
+    for i in range(5):
+        a = i * math.tau / 5
+        part("ico", (math.cos(a) * 0.045, math.sin(a) * 0.045, 0.25), (0.04, 0.04, 0.015), "#ffffff", subdiv=1, jitter=0.0)
+    part("ico", (0, 0, 0.255), (0.03, 0.03, 0.02), "#ffd23f", subdiv=1, jitter=0.0)
+    export("flower")
+
+
+def build_mountain():
+    m = rockify(part("cone", (0, 0, 10), (14, 14, 10), "#7f8b9a", seg=9, depth=2.0, jitter=0.06), 0.0, 1)
+    me = m.data
+    r = random.Random(9)
+    for v in me.vertices:
+        if v.co.z < 0.99:
+            v.co.x *= r.uniform(0.85, 1.12)
+            v.co.y *= r.uniform(0.85, 1.12)
+    part("cone", (0, 0, 17.0), (4.4, 4.4, 3.05), "#f2f5f7", seg=9, depth=2.0, jitter=0.03)
+    part("cone", (9, 5, 6), (8, 8, 6), "#6e7a89", seg=7, depth=2.0, jitter=0.06)
+    part("cone", (-9, 3, 5), (7, 7, 5), "#8794a3", seg=7, depth=2.0, jitter=0.06)
+    export("mountain")
+
+
+def build_castle():
+    stone, dark, roof = "#c9c0b0", "#a39a8a", "#6c4bb8"
+    part("cube", (0, 0, 2.0), (4.0, 0.6, 2.0), stone)
+    for i in range(9):
+        part("cube", (-3.6 + i * 0.9, 0, 4.25), (0.25, 0.65, 0.25), stone)
+    part("cube", (0, -0.62, 1.1), (0.8, 0.05, 1.1), "#5a3e28")
+    for x in (-4.4, 4.4):
+        part("cyl", (x, 0, 3.0), (1.1, 1.1, 3.0), dark, seg=10)
+        part("cone", (x, 0, 7.4), (1.35, 1.35, 1.4), roof, seg=10, depth=2.0)
+        part("cube", (x, 0, 9.3), (0.02, 0.4, 0.25), "#d8322f")
+    part("cube", (0, 2.5, 4.0), (2.0, 2.0, 4.0), stone)
+    part("cone", (0, 2.5, 9.6), (2.5, 2.5, 1.6), roof, seg=4, depth=2.0, rot=(0, 0, 45))
+    part("cyl", (0, 2.5, 11.4), (0.04, 0.04, 0.6), "#4a3120", seg=5)
+    part("cube", (0, 2.75, 11.7), (0.02, 0.28, 0.18), "#d8322f")
+    export("castle")
+
+
+
+# =====================================================================
+# 자원 (크기 약 1, 게임에서 0.2배 정도로 씁니다. 아이콘은 같은 모델을 렌더링)
+# =====================================================================
+
+def scrap_parts():
+    # 놋쇠 톱니바퀴 + 강철 볼트
+    brass, dark, steel = "#d6a650", "#8c6a32", "#a7b0ba"
+    part("cyl", (0, 0, 0.12), (0.42, 0.42, 0.09), brass, seg=16, jitter=0.03)
+    for i in range(8):
+        a = i * math.tau / 8
+        bevel(part("cube", (math.cos(a) * 0.47, math.sin(a) * 0.47, 0.12), (0.08, 0.07, 0.09), brass,
+                   rot=(0, 0, math.degrees(a)), jitter=0.03), 0.015)
+    part("cyl", (0, 0, 0.22), (0.16, 0.16, 0.02), dark, seg=12, jitter=0.0)
+    part("cyl", (0, 0, 0.12), (0.26, 0.26, 0.095), dark, seg=16, jitter=0.0)
+    part("cyl", (0, 0, 0.13), (0.24, 0.24, 0.1), brass, seg=16, jitter=0.0)
+    part("cyl", (0, 0, 0.14), (0.1, 0.1, 0.1), "#3a2c1c", seg=10, jitter=0.0)
+    # 볼트
+    part("cyl", (0.52, -0.42, 0.12), (0.13, 0.13, 0.07), steel, seg=6, jitter=0.0)
+    part("cyl", (0.52, -0.42, 0.24), (0.06, 0.06, 0.1), "#7d8790", seg=8, jitter=0.0)
+
+
+def core_parts():
+    # 빛나는 청록 수정 + 금 테두리
+    glow, light, gold = "#36dcff", "#bff6ff", "#f0c254"
+    part("cone", (0, 0, 0.78), (0.34, 0.34, 0.44), glow, seg=6, depth=2.0, r1=1.0, r2=0.0, glow=True, jitter=0.0)
+    part("cone", (0, 0, 0.14), (0.34, 0.34, 0.2), glow, seg=6, depth=2.0, r1=1.0, r2=0.0, rot=(180, 0, 0), glow=True, jitter=0.0)
+    part("cone", (-0.08, -0.13, 0.74), (0.12, 0.08, 0.3), light, seg=4, depth=2.0, r1=1.0, r2=0.0, glow=True, jitter=0.0)
+    part("cyl", (0, 0, 0.34), (0.37, 0.37, 0.035), gold, seg=6, jitter=0.0)
+    for i in range(3):
+        a = i * math.tau / 3
+        part("ico", (math.cos(a) * 0.37, math.sin(a) * 0.37, 0.34), (0.05, 0.05, 0.05), gold, jitter=0.0)
+
+
+def chip_parts():
+    # 금빛 기술 칩: 동전 모양 + 별 + 가장자리 홈
+    gold, dark, light = "#f2c24e", "#b0832a", "#ffe58a"
+    part("cyl", (0, 0, 0.5), (0.5, 0.5, 0.07), gold, seg=24, rot=(90, 0, 0), jitter=0.0)
+    part("cyl", (0, 0, 0.5), (0.53, 0.53, 0.05), dark, seg=24, rot=(90, 0, 0), jitter=0.0)
+    for i in range(16):
+        a = i * math.tau / 16
+        part("cube", (math.cos(a) * 0.51, 0, 0.5 + math.sin(a) * 0.51), (0.025, 0.06, 0.04), light,
+             rot=(0, -math.degrees(a), 0), jitter=0.0)
+    part("cyl", (0, -0.06, 0.5), (0.38, 0.38, 0.015), dark, seg=24, rot=(90, 0, 0), jitter=0.0)
+    s = star((0, -0.1, 0.48), 0.3, light)
+    s.rotation_euler = (0, 0, math.radians(180))
+    s.location = (0, -0.075, 0.48)
+
+
+def build_scrap():
+    scrap_parts()
+    export("scrap")
+
+
+def build_core():
+    core_parts()
+    export("core")
+
+
+def build_chip():
+    chip_parts()
+    export("chip")
+
+
+def render_icon(name, builder, out_dir, size=128):
+    """같은 모델을 투명 배경으로 렌더링하고 진한 외곽선을 둘러 UI 아이콘으로 저장합니다."""
+    reset()
+    builder()
+    scene = bpy.context.scene
+    for eng in ("BLENDER_EEVEE_NEXT", "BLENDER_EEVEE", "BLENDER_WORKBENCH"):
+        try:
+            scene.render.engine = eng
+            break
+        except TypeError:
+            continue
+    scene.render.film_transparent = True
+    scene.render.resolution_x = size
+    scene.render.resolution_y = size
+    scene.render.image_settings.file_format = "PNG"
+    scene.render.image_settings.color_mode = "RGBA"
+    try:
+        scene.view_settings.view_transform = "Standard"
+    except TypeError:
+        pass
+    world = bpy.data.worlds.new("w")
+    world.use_nodes = True
+    bg = world.node_tree.nodes.get("Background")
+    bg.inputs[0].default_value = (0.85, 0.9, 1.0, 1.0)
+    bg.inputs[1].default_value = 0.9
+    scene.world = world
+    # 모델 크기에 맞춘 직교 카메라 (앞쪽 -Y, 살짝 위에서)
+    objs = [o for o in scene.objects if o.type == "MESH"]
+    mins = Vector((1e9, 1e9, 1e9))
+    maxs = Vector((-1e9, -1e9, -1e9))
+    for o in objs:
+        for c in o.bound_box:
+            w = o.matrix_world @ Vector(c)
+            mins = Vector((min(mins[i], w[i]) for i in range(3)))
+            maxs = Vector((max(maxs[i], w[i]) for i in range(3)))
+    center = (mins + maxs) / 2
+    extent = max((maxs - mins).length, 0.1)
+    elev = {"chip": 15.0, "scrap": 55.0, "ws_funds": 25.0, "ws_reroll": 25.0, "ws_chassis_laser": 30.0}.get(name, 12.0 if name.startswith(("ws_", "mod_", "skill_")) else 25.0)
+    bpy.ops.object.camera_add()
+    cam = bpy.context.active_object
+    cam.data.type = "ORTHO"
+    cam.data.ortho_scale = extent * 0.92
+    d = Vector((0.0, -math.cos(math.radians(elev)), math.sin(math.radians(elev)))) * 10
+    cam.location = center + d
+    cam.rotation_euler = (-d).to_track_quat("-Z", "Y").to_euler()
+    scene.camera = cam
+    bpy.ops.object.light_add(type="SUN", location=(0, 0, 5))
+    sun = bpy.context.active_object
+    sun.data.energy = 3.5
+    sun.rotation_euler = (math.radians(50), 0, math.radians(-35))
+    path = os.path.join(out_dir, "icon_" + name + ".png")
+    scene.render.filepath = path
+    bpy.ops.render.render(write_still=True)
+    print("rendered", path)
+
+
+# =====================================================================
+# 작업장 항목 아이콘 (렌더링 전용)
+# =====================================================================
+
+def ws_power():
+    # 놋쇠 포탄 + 빨간 띠 + 뒤의 불꽃
+    part("cyl", (0, 0, 0.45), (0.22, 0.22, 0.32), "#d6a650", seg=16, smooth=True, jitter=0.0)
+    part("cone", (0, 0, 0.95), (0.22, 0.22, 0.2), "#a7b0ba", seg=16, depth=2.0, r1=1.0, r2=0.05, smooth=True, jitter=0.0)
+    part("cyl", (0, 0, 0.66), (0.225, 0.225, 0.04), "#c92f2f", seg=16, jitter=0.0)
+    part("cyl", (0, 0, 0.15), (0.235, 0.235, 0.04), "#8c6a32", seg=16, jitter=0.0)
+    for i, (x, z, s, c) in enumerate([(-0.33, 0.3, 0.16, "#ff9a2e"), (0.33, 0.35, 0.14, "#ffcf3a"), (-0.28, 0.62, 0.1, "#ffcf3a")]):
+        part("cone", (x, 0.05, z), (s, s, s * 1.6), c, seg=5, depth=2.0, glow=True, jitter=0.0)
+
+
+def ws_armor():
+    # 강철 방패 + 금테 + 리벳
+    me = bpy.data.meshes.new("shield")
+    bm = bmesh.new()
+    pts = [(-0.42, 0.95), (0.42, 0.95), (0.45, 0.45), (0.3, 0.15), (0.0, -0.05), (-0.3, 0.15), (-0.45, 0.45)]
+    vs = [bm.verts.new((x, 0, z)) for x, z in pts]
+    f = bm.faces.new(vs)
+    ext = bmesh.ops.extrude_face_region(bm, geom=[f])
+    for v in [e for e in ext["geom"] if isinstance(e, bmesh.types.BMVert)]:
+        v.co.y += 0.12
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new("shield", me)
+    bpy.context.collection.objects.link(o)
+    o.location = (0, 0, 0.05)
+    _finish(o, "#8f9aa6", False, False, 0.04)
+    o2 = o.copy()
+    o2.data = o.data.copy()
+    bpy.context.collection.objects.link(o2)
+    o2.scale = (0.78, 1.2, 0.8)
+    o2.location = (0, -0.02, 0.2)
+    _finish(o2, "#5f6b78", False, False, 0.04)
+    part("cube", (0, -0.05, 0.55), (0.06, 0.03, 0.32), "#f0c254", jitter=0.0)
+    part("cube", (0, -0.05, 0.62), (0.26, 0.03, 0.06), "#f0c254", jitter=0.0)
+    for x, z in [(-0.34, 0.85), (0.34, 0.85), (-0.34, 0.45), (0.34, 0.45)]:
+        part("ico", (x, -0.03, z + 0.05), (0.04, 0.03, 0.04), "#f0c254", jitter=0.0)
+
+
+def ws_funds():
+    # 나무 상자 + 금테 + 넘치는 톱니
+    bevel(part("cube", (0, 0, 0.3), (0.45, 0.3, 0.28), "#8a5a33", jitter=0.06), 0.03)
+    for z in (0.08, 0.52):
+        part("cube", (0, -0.005, z), (0.46, 0.305, 0.035), "#f0c254", jitter=0.0)
+    part("cube", (0, -0.31, 0.3), (0.07, 0.02, 0.09), "#f0c254", jitter=0.0)
+    for (x, y, z, r) in [(-0.2, 0.0, 0.62, 0.16), (0.12, 0.05, 0.66, 0.18), (0.3, -0.05, 0.6, 0.12), (-0.02, -0.12, 0.72, 0.13)]:
+        part("cyl", (x, y, z), (r, r, 0.035), "#d6a650", seg=10, rot=(70, 0, x * 60), jitter=0.04)
+        part("cyl", (x, y - 0.01, z), (r * 0.35, r * 0.35, 0.04), "#8c6a32", seg=8, rot=(70, 0, x * 60), jitter=0.0)
+
+
+def ws_collector():
+    # 말굽 자석 (빨강) + 은색 끝 + 끌려오는 톱니
+    t = part("torus", (0, 0, 0.6), (0.32, 0.32, 0.32), "#d8322f", seg=16, r2=0.32, rot=(90, 0, 0))
+    bm = bmesh.new()
+    bm.from_mesh(t.data)
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.y < -0.02], context="VERTS")
+    bm.to_mesh(t.data)
+    bm.free()
+    for sx in (-1, 1):
+        part("cube", (sx * 0.32, 0, 0.42), (0.1, 0.1, 0.2), "#d8322f", jitter=0.0)
+        part("cube", (sx * 0.32, 0, 0.17), (0.105, 0.105, 0.07), "#d7dde3", jitter=0.0)
+    part("cyl", (0.05, -0.1, -0.15), (0.12, 0.12, 0.03), "#d6a650", seg=8, rot=(80, 0, 0), jitter=0.0)
+    part("cyl", (-0.22, -0.1, -0.08), (0.08, 0.08, 0.03), "#d6a650", seg=8, rot=(80, 0, 20), jitter=0.0)
+
+
+def ws_reroll():
+    # 주사위 두 개
+    for (x, z, rz, pips) in [(-0.22, 0.25, 15, [(0, 0)]), (0.25, 0.4, -20, [(-0.12, 0.12), (0.12, -0.12), (0, 0)])]:
+        bevel(part("cube", (x, 0, z), (0.22, 0.22, 0.22), "#fff3d6", rot=(0, 0, rz), jitter=0.0), 0.05, 3)
+        a = math.radians(rz)
+        nx, ny = math.sin(a), -math.cos(a)  # 앞면 법선
+        lx, ly = math.cos(a), math.sin(a)   # 앞면의 가로 방향
+        for px, pz in pips:
+            part("cyl", (x + nx * 0.225 + lx * px, ny * 0.225 + ly * px, z + pz), (0.045, 0.045, 0.02), "#c92f2f",
+                 seg=10, rot=(90, 0, rz), jitter=0.0)
+
+
+def ws_module_split():
+    # 큰 탄 하나가 세 개로 갈라짐
+    part("sphere", (-0.25, 0, 0.45), (0.2, 0.2, 0.2), "#ffcf3a", seg=12, rings=8, smooth=True, glow=True, jitter=0.0)
+    for i, a in enumerate((-35, 0, 35)):
+        x = 0.25 + 0.0 * i
+        z = 0.45 + math.sin(math.radians(a)) * 0.35
+        part("sphere", (x, 0, z), (0.1, 0.1, 0.1), "#ffb03a", seg=10, rings=6, smooth=True, glow=True, jitter=0.0)
+        part("cube", (0.02, 0.02, 0.45 + math.sin(math.radians(a)) * 0.17), (0.17, 0.015, 0.015), "#fff3d6", rot=(0, -a, 0), jitter=0.0)
+
+
+def ws_shockwave():
+    # 가운데 구슬 + 퍼지는 파란 고리
+    part("ico", (0, 0, 0.45), (0.14, 0.14, 0.14), "#bff6ff", subdiv=2, glow=True, jitter=0.0)
+    for i, r in enumerate((0.28, 0.42, 0.56)):
+        part("torus", (0, 0, 0.45), (r, r, r), "#4f9be0" if i % 2 else "#7cc8ff", seg=24, r2=0.07 / (r * 4), rot=(80, 0, 0), glow=True)
+
+
+def ws_overdrive():
+    # 노란 번개
+    me = bpy.data.meshes.new("bolt")
+    bm = bmesh.new()
+    pts = [(0.1, 1.0), (-0.3, 0.42), (-0.02, 0.42), (-0.18, -0.05), (0.32, 0.58), (0.04, 0.58), (0.26, 1.0)]
+    vs = [bm.verts.new((x, 0, z)) for x, z in pts]
+    f = bm.faces.new(vs)
+    ext = bmesh.ops.extrude_face_region(bm, geom=[f])
+    for v in [e for e in ext["geom"] if isinstance(e, bmesh.types.BMVert)]:
+        v.co.y += 0.14
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new("bolt", me)
+    bpy.context.collection.objects.link(o)
+    _finish(o, "#ffd23f", True, False, 0.0)
+
+
+def ws_chassis_laser():
+    # 하늘색 몸체 + 가늘고 긴 포신 + 청록 렌즈와 광선
+    bevel(part("cube", (-0.05, 0, 0.35), (0.32, 0.28, 0.2), "#7fd0ee", jitter=0.0), 0.1, 3)
+    part("sphere", (0, 0, 0.12), (0.4, 0.4, 0.12), "#232327", seg=16, rings=6, smooth=True, jitter=0.0)
+    part("cyl", (0.45, 0, 0.38), (0.06, 0.06, 0.3), "#3c3c44", seg=10, rot=(0, 90, 0), jitter=0.0)
+    part("cyl", (0.77, 0, 0.38), (0.09, 0.09, 0.03), "#36dcff", seg=12, rot=(0, 90, 0), glow=True, jitter=0.0)
+    part("cyl", (0.95, 0, 0.38), (0.035, 0.035, 0.16), "#bff6ff", seg=8, rot=(0, 90, 0), glow=True, jitter=0.0)
+    # 포신이 화면 안쪽으로 비스듬히 향하게 돌려 아이콘이 가로로 길쭉해지지 않게 합니다
+    from mathutils import Matrix
+    rot = Matrix.Rotation(math.radians(-55), 4, "Z")
+    bpy.context.view_layer.update()
+    for o in bpy.context.scene.objects:
+        if o.type == "MESH":
+            o.matrix_world = rot @ o.matrix_world
+
+
+WS_ICONS = [("ws_power", ws_power), ("ws_armor", ws_armor), ("ws_funds", ws_funds), ("ws_collector", ws_collector),
+            ("ws_reroll", ws_reroll), ("ws_module_split", ws_module_split), ("ws_skill_shockwave", ws_shockwave),
+            ("ws_skill_overdrive", ws_overdrive), ("ws_chassis_laser", ws_chassis_laser)]
+
+
+# =====================================================================
+# 모듈 아이콘 (런 중 HUD·카드용, 렌더링 전용). 이름: icon_<모듈 id>
+# =====================================================================
+
+def mod_fire_icon():
+    # 불타는 포탄: 놋쇠 탄 + 큰 불꽃
+    part("sphere", (0, 0, 0.32), (0.24, 0.24, 0.24), "#3c3c44", seg=14, rings=8, smooth=True, jitter=0.0)
+    for (x, z, s, c) in [(0, 0.72, 0.26, "#ff7a1a"), (-0.18, 0.6, 0.17, "#ffb02e"), (0.19, 0.62, 0.16, "#ffb02e"), (0, 0.82, 0.13, "#ffe066")]:
+        part("cone", (x, -0.05, z), (s, s, s * 1.8), c, seg=6, depth=2.0, glow=True, jitter=0.0)
+
+
+def mod_frost_icon():
+    # 얼음 결정 (육각 눈꽃 모양 막대 3개 + 가운데 구슬)
+    for a in (0, 60, 120):
+        part("cube", (0, 0, 0.5), (0.05, 0.05, 0.45), "#bfefff", rot=(0, a, 0), glow=True, jitter=0.0)
+        for sgn in (-1, 1):
+            r = math.radians(a)
+            x = math.sin(r) * 0.3 * sgn
+            z = 0.5 + math.cos(r) * 0.3 * sgn
+            part("cube", (x, 0, z), (0.12, 0.04, 0.03), "#7cc8ff", rot=(0, a + 90, 0), glow=True, jitter=0.0)
+    part("ico", (0, -0.02, 0.5), (0.13, 0.13, 0.13), "#ffffff", subdiv=1, glow=True, jitter=0.0)
+
+
+def mod_chain_icon():
+    # 구슬 세 개를 잇는 하늘색 번개
+    pts = [(-0.38, 0.25), (0.0, 0.75), (0.38, 0.3)]
+    for (x, z) in pts:
+        part("sphere", (x, 0, z), (0.12, 0.12, 0.12), "#4f9be0", seg=12, rings=8, smooth=True, jitter=0.0)
+    for (x0, z0), (x1, z1) in [(pts[0], pts[1]), (pts[1], pts[2])]:
+        mx, mz = (x0 + x1) / 2, (z0 + z1) / 2
+        length = math.hypot(x1 - x0, z1 - z0)
+        ang = math.degrees(math.atan2(x1 - x0, z1 - z0))
+        part("cube", (mx, -0.03, mz), (0.035, 0.03, length / 2), "#e8f6ff", rot=(0, ang, 0), glow=True, jitter=0.0)
+
+
+def mod_explode_icon():
+    # 둥근 폭탄 + 심지 불꽃
+    part("sphere", (0, 0, 0.4), (0.33, 0.33, 0.33), "#2b2b33", seg=16, rings=10, smooth=True, jitter=0.0)
+    part("sphere", (-0.12, -0.2, 0.52), (0.08, 0.04, 0.06), "#6b6b78", seg=8, rings=5, smooth=True, jitter=0.0)
+    part("cyl", (0.16, 0, 0.74), (0.07, 0.07, 0.05), "#8c6a32", seg=8, rot=(0, 25, 0), jitter=0.0)
+    part("cyl", (0.22, 0, 0.84), (0.02, 0.02, 0.08), "#d6a650", seg=6, rot=(0, 35, 0), jitter=0.0)
+    part("cone", (0.28, -0.02, 0.97), (0.07, 0.07, 0.1), "#ffb02e", seg=5, depth=2.0, glow=True, jitter=0.0)
+
+
+def mod_lens_icon():
+    # 금테 렌즈 + 굴절되는 광선
+    part("cyl", (0, 0, 0.5), (0.34, 0.34, 0.05), "#bff6ff", seg=24, rot=(90, 0, 0), smooth=True, glow=True, jitter=0.0)
+    part("torus", (0, 0, 0.5), (0.36, 0.36, 0.36), "#f0c254", seg=24, r2=0.1, rot=(90, 0, 0))
+    for a in (-25, 0, 25):
+        part("cube", (0.0, -0.08, 0.5), (0.5, 0.01, 0.025), "#36dcff", rot=(0, a, 0), glow=True, jitter=0.0)
+
+
+MOD_ICONS = [("mod_fire", mod_fire_icon), ("mod_frost", mod_frost_icon), ("mod_chain", mod_chain_icon),
+             ("mod_explode", mod_explode_icon), ("mod_lens", mod_lens_icon)]
+
+
+# =====================================================================
+# 스킬 아이콘 (런 중 스킬 칸용, 렌더링 전용). 이름: icon_skill_<스킬 키>
+# =====================================================================
+
+def skill_barrage_icon():
+    # 빨간 조준 원 + 위에서 떨어지는 포탄 세 발
+    part("torus", (0, 0, 0.12), (0.42, 0.42, 0.42), "#d8322f", seg=24, r2=0.12, rot=(90, 0, 0), glow=True)
+    part("cube", (0, -0.02, 0.12), (0.5, 0.02, 0.025), "#d8322f", glow=True, jitter=0.0)
+    part("cube", (0, -0.02, 0.12), (0.025, 0.02, 0.5), "#d8322f", glow=True, jitter=0.0)
+    for (x, z) in [(-0.25, 0.62), (0.05, 0.85), (0.3, 0.6)]:
+        part("sphere", (x, -0.1, z), (0.1, 0.1, 0.13), "#3c3c44", seg=12, rings=8, smooth=True, jitter=0.0)
+        part("cone", (x, -0.08, z + 0.2), (0.05, 0.05, 0.1), "#ffb02e", seg=5, depth=2.0, glow=True, jitter=0.0)
+
+
+def skill_prism_icon():
+    # 삼각 프리즘 + 세 갈래 광선
+    me = bpy.data.meshes.new("prism")
+    bm = bmesh.new()
+    vs = [bm.verts.new((x, 0, z)) for x, z in [(-0.32, 0.15), (0.32, 0.15), (0.0, 0.7)]]
+    f = bm.faces.new(vs)
+    ext = bmesh.ops.extrude_face_region(bm, geom=[f])
+    for v in [e for e in ext["geom"] if isinstance(e, bmesh.types.BMVert)]:
+        v.co.y += 0.2
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new("prism", me)
+    bpy.context.collection.objects.link(o)
+    o.location = (0, -0.1, 0)
+    _finish(o, "#bff6ff", True, False, 0.0)
+    part("cube", (-0.4, -0.12, 0.36), (0.13, 0.01, 0.03), "#ffffff", rot=(0, -15, 0), glow=True, jitter=0.0)
+    for a, c in [(-20, "#ff5cf0"), (0, "#36dcff"), (20, "#ffe066")]:
+        part("cube", (0.4, -0.12, 0.42 + a * 0.006), (0.13, 0.01, 0.03), c, rot=(0, a, 0), glow=True, jitter=0.0)
+
+
+SKILL_ICONS = [("skill_barrage", skill_barrage_icon), ("skill_prism_burst", skill_prism_icon)]
+
+
+def skill_beam_expand_icon():
+    # 렌즈에서 부채꼴로 넓게 퍼지는 청록 광선
+    part("cyl", (-0.42, 0, 0.45), (0.16, 0.16, 0.06), "#3c3c44", seg=14, rot=(0, 90, 0), jitter=0.0)
+    part("cyl", (-0.34, 0, 0.45), (0.13, 0.13, 0.03), "#36dcff", seg=14, rot=(0, 90, 0), glow=True, jitter=0.0)
+    part("cone", (0.12, -0.02, 0.45), (0.3, 0.05, 0.46), "#7fe8ff", seg=16, depth=2.0, r1=1.0, r2=0.1, rot=(0, -90, 0), glow=True, jitter=0.0)
+    part("cube", (0.12, -0.06, 0.45), (0.44, 0.01, 0.035), "#ffffff", glow=True, jitter=0.0)
+    for z in (0.2, 0.7):
+        part("cube", (0.42, -0.04, z), (0.05, 0.01, 0.05), "#bff6ff", rot=(0, 45, 0), glow=True, jitter=0.0)
+
+
+SKILL_ICONS.append(("skill_beam_expand", skill_beam_expand_icon))
+
+ICONS = "--icons" in argv
+reset()
+if ICONS:
+    # 실행: blender --background --factory-startup --python tools/blender/build_assets.py -- <모델 폴더> --icons <아이콘 폴더>
+    icon_dir = argv[argv.index("--icons") + 1]
+    os.makedirs(icon_dir, exist_ok=True)
+    for nm, fn in [("scrap", scrap_parts), ("core", core_parts), ("chip", chip_parts)] + WS_ICONS + MOD_ICONS + SKILL_ICONS:
+        render_icon(nm, fn, icon_dir)
+else:
+    for fn in (build_slime, build_slime_king, build_zombie, build_golem, build_golem_boss, build_mage,
+               build_cannon_base, build_cannon_turret, build_cannon_barrel,
+               build_tree_round, build_tree_pine, build_bush, build_rock, build_grass, build_flower,
+               build_mountain, build_castle, build_scrap, build_core, build_chip):
+        fn()
+print("DONE")
