@@ -64,6 +64,14 @@ var cam_dist: float = 19.0
 var _rotating: bool = false
 var _drag_px: float = 0.0
 
+# 보스 등장 컷씬 카메라: 들어가기(IN) → 머무르기 → 돌아오기(OUT). 시간은 CannonRun.BOSS_INTRO_DURATION 기준(초).
+const INTRO_IN: float = 0.65
+const INTRO_OUT: float = 0.6
+const INTRO_DIST: float = 9.0 ## 보스를 비출 때 카메라 거리 (월드 단위)
+const INTRO_PITCH: float = 24.0 ## 보스를 올려다보듯 낮은 각도
+var _intro_active: bool = false
+var _intro_shaken: bool = false
+
 
 func _ready() -> void:
 	_build_environment()
@@ -222,19 +230,59 @@ func reset_camera() -> void:
 
 
 func _apply_camera() -> void:
-	var p: float = deg_to_rad(cam_pitch)
-	var offset: Vector3 = Vector3(sin(cam_yaw) * cos(p), sin(p), cos(cam_yaw) * cos(p)) * cam_dist
-	camera.position = cam_target + offset
+	_place_camera(cam_target, cam_yaw, cam_pitch, cam_dist, 1.0)
+
+
+## side: 오른쪽 패널만큼 옆으로 미는 정도 (1 = 평소, 0 = 화면 정가운데. 컷씬에서 HUD 를 숨길 때 씀)
+func _place_camera(target: Vector3, yaw: float, pitch: float, dist: float, side: float) -> void:
+	var p: float = deg_to_rad(pitch)
+	var offset: Vector3 = Vector3(sin(yaw) * cos(p), sin(p), cos(yaw) * cos(p)) * dist
+	camera.position = target + offset
 	if run.cfg.camera_orthographic:
-		camera.size = run.cfg.camera_ortho_size * cam_dist / run.cfg.camera_distance
-	camera.look_at(cam_target, Vector3.UP)
+		camera.size = run.cfg.camera_ortho_size * dist / run.cfg.camera_distance
+	camera.look_at(target, Vector3.UP)
 	# 대포를 화면 가운데(오른쪽 패널 제외)에 두는 옆 밀기 값도 거리에 비례시켜야
 	# 줌을 해도 대포가 같은 화면 위치에 머뭅니다 (고정값이면 줌할 때 대포가 옆으로 흘러감)
-	camera.h_offset = run.cfg.camera_h_offset * cam_dist / run.cfg.camera_distance
+	camera.h_offset = run.cfg.camera_h_offset * dist / run.cfg.camera_distance * side
 	_base_h_offset = camera.h_offset
 
 
+## 보스 등장 컷씬 동안 카메라를 보스 앞으로 옮겼다가 원래 시점(사용자가 돌리고 당긴 그대로)으로 돌려놓습니다.
+func _update_boss_intro() -> void:
+	if not run.is_boss_intro():
+		if _intro_active:
+			_intro_active = false
+			_apply_camera()
+		return
+	if not _intro_active:
+		_intro_active = true
+		_intro_shaken = false
+	var t: float = run.boss_intro_elapsed()
+	var total: float = CannonRun.BOSS_INTRO_DURATION
+	var k: float = 1.0
+	if t < INTRO_IN:
+		k = ease(t / INTRO_IN, -2.4)
+	elif t > total - INTRO_OUT:
+		k = ease((total - t) / INTRO_OUT, -2.4)
+	var b: CannonRun.Monster = run.boss_intro_ref
+	var r: float = b.radius * PX
+	var focus: Vector3 = to_world(b.pos, r * 0.9)
+	# 대포 쪽에서 보스 얼굴을 바라보도록 (보스 모델은 대포를 향함)
+	var to_c: Vector2 = CannonRun.CANNON_POS - b.pos
+	var boss_yaw: float = atan2(to_c.x, to_c.y)
+	# 머무는 동안 아주 천천히 앞으로 밀어 정지 화면처럼 보이지 않게
+	var push: float = 1.0 - 0.12 * clampf((t - INTRO_IN) / (total - INTRO_IN - INTRO_OUT), 0.0, 1.0)
+	_place_camera(cam_target.lerp(focus, k), lerp_angle(cam_yaw, boss_yaw, k),
+		lerpf(cam_pitch, INTRO_PITCH, k), lerpf(cam_dist, INTRO_DIST * push, k), 1.0 - k)
+	# 보스 이름이 찍히는 순간 화면을 한 번 크게 흔듦
+	if not _intro_shaken and t >= RunHud.INTRO_TITLE_AT:
+		_intro_shaken = true
+		shake(0.55)
+
+
 func _unhandled_input(event: InputEvent) -> void:
+	if run.is_boss_intro():
+		return # 컷씬 중에는 카메라 조작을 받지 않음
 	var mb: InputEventMouseButton = event as InputEventMouseButton
 	if mb != null:
 		match mb.button_index:
@@ -592,8 +640,9 @@ func _process(delta: float) -> void:
 	_time += delta
 	# 이펙트 시간은 시뮬레이션과 같이 흐릅니다 (배속 반영, 카드 고르는 중에는 멈춤)
 	var fx_dt: float = delta * CannonRun.SPEEDS[run.speed_index]
-	if not run.current_offer.is_empty() or run.phase == CannonRun.Phase.ENDED:
+	if not run.current_offer.is_empty() or run.phase == CannonRun.Phase.ENDED or run.is_boss_intro():
 		fx_dt = 0.0
+	_update_boss_intro()
 	_update_feedback(delta, fx_dt)
 	_vfx.update(fx_dt)
 	_update_cannon()

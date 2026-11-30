@@ -25,6 +25,8 @@ const SIM_STEP: float = 1.0 / 60.0
 const SPEEDS: Array[float] = [1.0, 1.5, 2.0, 4.0]
 const TARGET_MODES: Array[String] = ["가장 가까운 적", "체력이 가장 높은 적"]
 const MAX_FLOAT_TEXTS: int = 70
+## 보스 등장 컷씬 길이(초, 실제 시간). 보기 전용 연출이라 봇 시뮬레이션(_sim 직접 호출)에는 영향이 없습니다.
+const BOSS_INTRO_DURATION: float = 3.0
 
 
 class Monster:
@@ -134,6 +136,8 @@ var next_wave_dirs: Array[float] = []
 var boss_ref: Monster = null
 var mid_boss_killed: bool = false
 var region_boss_killed: bool = false
+var boss_intro_time: float = 0.0 ## 보스 등장 컷씬 남은 시간 (0 이면 컷씬 아님). 도는 동안 전투가 멈춥니다.
+var boss_intro_ref: Monster = null ## 컷씬이 비추는 보스
 
 var cannon_hp: float = 200.0
 var aim_angle: float = -PI / 2.0
@@ -689,6 +693,22 @@ func _spawn_boss(id: String, mid: bool = false) -> void:
 	boss_ref = m
 	Audio.play("boss_appear")
 	Audio.play_music("boss")
+	boss_intro_ref = m
+	boss_intro_time = BOSS_INTRO_DURATION
+	aiming_skill = -1
+
+
+func is_boss_intro() -> bool:
+	return boss_intro_time > 0.0 and boss_intro_ref != null
+
+
+## 컷씬이 시작된 뒤 흐른 시간 (0 ~ BOSS_INTRO_DURATION)
+func boss_intro_elapsed() -> float:
+	return BOSS_INTRO_DURATION - boss_intro_time
+
+
+func skip_boss_intro() -> void:
+	boss_intro_time = 0.0
 
 
 func _update_phase(dt: float) -> void:
@@ -760,13 +780,17 @@ func skip_wave() -> void:
 # =====================================================================
 
 func _process(delta: float) -> void:
+	# 보스 등장 컷씬: 실제 시간으로 흐르고 (배속 무시) 그동안 전투는 멈춥니다
+	if boss_intro_time > 0.0:
+		boss_intro_time = maxf(0.0, boss_intro_time - delta)
+		return
 	if phase != Phase.ENDED and current_offer.is_empty():
 		var total: float = delta * SPEEDS[speed_index]
 		var steps: int = maxi(1, int(ceil(total / SIM_STEP)))
 		var dt: float = total / steps
 		for i in steps:
 			_sim(dt)
-			if phase == Phase.ENDED or not current_offer.is_empty():
+			if phase == Phase.ENDED or not current_offer.is_empty() or boss_intro_time > 0.0:
 				break
 
 
@@ -1315,6 +1339,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	var key_ev: InputEventKey = event as InputEventKey
 	var mouse_ev: InputEventMouseButton = event as InputEventMouseButton
+	if boss_intro_time > 0.0:
+		# 컷씬 중에는 스킬·강화 키를 막고, 아무 키(Esc 제외, Esc 는 일시 정지)나 누르면 건너뜁니다
+		if key_ev != null and key_ev.pressed and not key_ev.echo:
+			skip_boss_intro()
+			get_viewport().set_input_as_handled()
+		return
 	if key_ev != null and key_ev.pressed and not key_ev.echo:
 		# 키는 설정 창(키 설정)에서 바꿀 수 있는 입력 액션으로 검사합니다 (Settings.ACTIONS)
 		for i in 3:

@@ -7,6 +7,12 @@ const PANEL_X: float = 1004.0
 const SKILL_SIZE: float = 96.0
 const COST_OK: Color = Color("f2c46b")
 const COST_NO: Color = Color("ff8a7a")
+## 보스 등장 컷씬 연출 시점(초). 카메라 쪽(RunView3D)도 이 값으로 화면을 흔듭니다.
+const INTRO_BARS_IN: float = 0.35
+const INTRO_WARN_AT: float = 0.3
+const INTRO_TITLE_AT: float = 0.8
+const INTRO_FADE_OUT: float = 0.5
+const INTRO_BAR_H: float = 92.0
 
 var run: CannonRun
 var show_damage_numbers: bool = true
@@ -57,6 +63,18 @@ var shown_offer_version: int = -1
 var result_layer: Control
 var result_box: VBoxContainer
 
+# 보스 등장 컷씬 (레터박스, 경고 띠, 보스 이름)
+var _intro_layer: Control
+var _intro_top: ColorRect
+var _intro_bottom: ColorRect
+var _intro_vignette: ColorRect
+var _intro_warn: Control
+var _intro_title_box: VBoxContainer
+var _intro_name: Label
+var _intro_sub: Label
+var _intro_hint: Label
+var _hud_parts: Array[Node] = [] ## 컷씬 동안 흐리게 숨길 평소 HUD
+
 var debug_panel: PanelContainer
 var pause_menu: PauseMenu
 var _root: Control
@@ -78,6 +96,8 @@ func _ready() -> void:
 	_build_debug(root)
 	_build_cards(root)
 	_build_result(root)
+	_hud_parts = root.get_children()
+	_build_boss_intro(root)
 	pause_menu = PauseMenu.new()
 	pause_menu.hud = self
 	root.add_child(pause_menu)
@@ -383,6 +403,152 @@ func _build_result(root: Control) -> void:
 # 입력
 # =====================================================================
 
+const VIGNETTE_SHADER: String = """
+shader_type canvas_item;
+uniform float strength = 0.0;
+void fragment() {
+	vec2 d = abs(UV - 0.5) * 2.0;
+	float e = smoothstep(0.55, 1.15, max(d.x * 0.9, d.y));
+	COLOR = vec4(0.85, 0.05, 0.05, e * strength);
+}
+"""
+
+
+func _build_boss_intro(root: Control) -> void:
+	var layer: Control = Control.new()
+	layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.mouse_filter = Control.MOUSE_FILTER_STOP # 컷씬 중 아래 버튼이 눌리지 않게 막고, 클릭하면 건너뜀
+	layer.visible = false
+	layer.gui_input.connect(_on_intro_input)
+	root.add_child(layer)
+	_intro_layer = layer
+
+	_intro_vignette = ColorRect.new()
+	_intro_vignette.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_intro_vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sh: Shader = Shader.new()
+	sh.code = VIGNETTE_SHADER
+	var mat: ShaderMaterial = ShaderMaterial.new()
+	mat.shader = sh
+	_intro_vignette.material = mat
+	layer.add_child(_intro_vignette)
+
+	_intro_top = ColorRect.new()
+	_intro_top.color = Color(0.02, 0.015, 0.01)
+	_intro_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_intro_top.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	layer.add_child(_intro_top)
+	_intro_bottom = ColorRect.new()
+	_intro_bottom.color = _intro_top.color
+	_intro_bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_intro_bottom.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	layer.add_child(_intro_bottom)
+
+	# 위 띠 아래에 흐르는 빨간 경고 줄
+	_intro_warn = Control.new()
+	_intro_warn.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_intro_warn.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_intro_warn.offset_top = INTRO_BAR_H
+	_intro_warn.offset_bottom = INTRO_BAR_H + 40.0
+	_intro_warn.draw.connect(_draw_intro_warn)
+	layer.add_child(_intro_warn)
+
+	# 보스 이름: 아래 띠 바로 위 가운데
+	var v: VBoxContainer = VBoxContainer.new()
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.alignment = BoxContainer.ALIGNMENT_END
+	v.add_theme_constant_override("separation", -4)
+	v.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	v.offset_top = -INTRO_BAR_H - 150.0
+	v.offset_bottom = -INTRO_BAR_H - 14.0
+	layer.add_child(v)
+	_intro_title_box = v
+	_intro_sub = UiTheme.label(v, "", 22, "TitleLabel")
+	_intro_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_intro_sub.add_theme_color_override("font_color", UiTheme.GOLD)
+	_intro_name = UiTheme.label(v, "", 62, "TitleLabel")
+	_intro_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_intro_name.add_theme_font_override("font", UiTheme.display_font(900))
+	_intro_name.add_theme_constant_override("outline_size", 14)
+	_intro_name.add_theme_color_override("font_outline_color", UiTheme.RED_DARK)
+
+	_intro_hint = UiTheme.label(_intro_bottom, "아무 키 또는 클릭: 건너뛰기", 14, "DimLabel")
+	_intro_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
+	_intro_hint.offset_left = -260.0
+	_intro_hint.offset_right = -28.0
+	_intro_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+
+
+func _on_intro_input(event: InputEvent) -> void:
+	var mb: InputEventMouseButton = event as InputEventMouseButton
+	if mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+		run.skip_boss_intro()
+		_intro_layer.accept_event()
+
+
+func _update_boss_intro() -> void:
+	var on: bool = run.is_boss_intro()
+	if not on:
+		if _intro_layer.visible:
+			_intro_layer.visible = false
+			for n in _hud_parts:
+				(n as CanvasItem).modulate.a = 1.0
+		return
+	var t: float = run.boss_intro_elapsed()
+	var total: float = CannonRun.BOSS_INTRO_DURATION
+	if not _intro_layer.visible:
+		_intro_layer.visible = true
+		var b: CannonRun.Monster = run.boss_intro_ref
+		_intro_name.text = b.name
+		_intro_sub.text = "중간 보스" if b.boss_mid else "%s 지역 보스" % String(run.region.get("name", "초원"))
+	# 들어올 때와 나갈 때의 진행도 (0 → 1 → 0)
+	var k: float = minf(clampf(t / INTRO_BARS_IN, 0.0, 1.0), clampf((total - t) / INTRO_FADE_OUT, 0.0, 1.0))
+	k = ease(k, -2.0)
+	for n in _hud_parts:
+		(n as CanvasItem).modulate.a = 1.0 - k
+	var h: float = INTRO_BAR_H * k
+	_intro_top.offset_top = 0.0
+	_intro_top.offset_bottom = h
+	_intro_bottom.offset_top = -h
+	_intro_bottom.offset_bottom = 0.0
+	_intro_hint.modulate.a = k
+	# 경고: 깜빡이는 붉은 테두리와 흐르는 경고 줄
+	var warn: float = clampf((t - INTRO_WARN_AT) / 0.2, 0.0, 1.0) * k
+	var pulse: float = 0.5 + 0.5 * cos((t - INTRO_WARN_AT) * TAU * 2.2)
+	(_intro_vignette.material as ShaderMaterial).set_shader_parameter("strength", warn * (0.35 + 0.45 * pulse))
+	_intro_warn.modulate.a = warn
+	_intro_warn.queue_redraw()
+	# 보스 이름: 크게 찍혔다가 제자리로
+	var tt: float = t - INTRO_TITLE_AT
+	if tt < 0.0:
+		_intro_title_box.modulate.a = 0.0
+	else:
+		var land: float = clampf(tt / 0.18, 0.0, 1.0)
+		_intro_title_box.pivot_offset = _intro_title_box.size * 0.5
+		_intro_title_box.scale = Vector2.ONE * lerpf(1.6, 1.0, ease(land, 0.4))
+		_intro_title_box.modulate.a = minf(land * 1.5, k)
+
+
+func _draw_intro_warn() -> void:
+	var w: float = _intro_warn.size.x
+	var hh: float = _intro_warn.size.y
+	_intro_warn.draw_rect(Rect2(0, 0, w, hh), Color(UiTheme.RED_DARK, 0.85))
+	_intro_warn.draw_rect(Rect2(0, 0, w, 3), UiTheme.RED)
+	_intro_warn.draw_rect(Rect2(0, hh - 3, w, 3), UiTheme.RED)
+	var f: Font = UiTheme.display_font(900)
+	var fs: int = int(round(20 * UiTheme.FONT_SCALE))
+	var text: String = "경고  ·  강력한 적 접근  ·  "
+	var seg: float = f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	if seg <= 0.0:
+		return
+	var shift: float = fmod(run.boss_intro_elapsed() * 140.0, seg)
+	var x: float = -shift
+	var base_y: float = hh * 0.5 + f.get_ascent(fs) * 0.5 - f.get_descent(fs) * 0.5
+	while x < w:
+		_intro_warn.draw_string(f, Vector2(x, base_y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UiTheme.CREAM)
+		x += seg
+
+
 func _on_skill_button(i: int) -> void:
 	if i >= run.skills.size():
 		return
@@ -429,6 +595,7 @@ func _process(_delta: float) -> void:
 	card_bar.value = clampi(every - left, 0, every)
 	card_label.text = "%d레벨" % left
 
+	_update_boss_intro()
 	_update_wave_text()
 	_update_panel()
 	_update_skills()

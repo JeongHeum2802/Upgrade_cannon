@@ -1,6 +1,6 @@
 extends Node
 ## UI 캡처: godot --path . res://tools/preview/ui_capture.tscn -- <모드> <출력.png>
-## 모드: base, workshop, sound, run, drops, horde, modules, field, cards, evolution, result. 저장 데이터는 건드리지 않습니다.
+## 모드: base, workshop, sound, run, drops, horde, modules, field, cards, evolution, result, bossintro. 저장 데이터는 건드리지 않습니다.
 
 var _main: Node
 var _frames: int = 0
@@ -49,7 +49,7 @@ func _process(_delta: float) -> void:
 			"sound": SettingsWindow.open(_main.current, 0)
 			"graphics": SettingsWindow.open(_main.current, 1)
 			"keys": SettingsWindow.open(_main.current, 2)
-			"run", "cards", "evolution", "result", "drops", "horde", "modules", "field", "siege", "pause", "pausesettings", "zoomin", "zoomout", "laser": _main._start_run()
+			"run", "cards", "evolution", "result", "drops", "horde", "modules", "field", "siege", "pause", "pausesettings", "zoomin", "zoomout", "laser", "bossintro": _main._start_run()
 	if _frames == 8 and _run() != null:
 		var run: CannonRun = _run()
 		run._add_scrap(45)
@@ -103,6 +103,10 @@ func _process(_delta: float) -> void:
 				run.view._apply_camera()
 			"pause":
 				run.hud.pause_menu.open()
+			"bossintro":
+				# 보스 등장 컷씬 (프레임 70 ≈ 1초: 보스 이름이 찍힌 직후)
+				run._spawn_boss(String(run.region["mid_boss"]), true)
+				run._flush_spawns()
 			"laser":
 				run.debug_spawn_stress(80)
 				run.cast_skill(0, CannonRun.CANNON_POS)
