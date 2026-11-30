@@ -606,7 +606,30 @@ func _update_bullets() -> void:
 		var r: float = b.radius * PX * 1.4
 		_bullet_mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * r), to_world(b.pos, 0.6)))
 		_bullet_mm.set_instance_color(i, Color(1.0, 0.95, 0.55) if b.primary else Color(0.9, 0.7, 1.0))
+	# 박격포 포탄과 포화 지대 포탄: 포물선으로 날아감 (여진은 포탄 없이 바닥 원만)
+	for sh in _arc_shells():
+		if n >= MAX_BULLETS:
+			break
+		var p: float = 1.0 - clampf(float(sh["t"]) / maxf(0.01, float(sh["max_t"])), 0.0, 1.0)
+		var at: Vector2 = Vector2(sh["from"]).lerp(sh["to"], p)
+		var h: float = 0.6 + 4.0 * p * (1.0 - p) * (2.5 * run.cfg.area_mult)
+		_bullet_mm.set_instance_transform(n, Transform3D(Basis.from_scale(Vector3.ONE * 8.0 * PX), to_world(at, h)))
+		_bullet_mm.set_instance_color(n, Color(0.35, 0.33, 0.3))
+		n += 1
 	_bullet_mm.visible_instance_count = n
+
+
+## 공중에 그릴 포탄 목록 (박격포 무기 포탄 + 포화 지대 포탄)
+func _arc_shells() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var wm: WeaponMortar = run.weapon as WeaponMortar
+	if wm != null:
+		for sh in wm.shells:
+			if int(sh["after"]) == 0:
+				out.append(sh)
+	for z in run.zone_shells:
+		out.append({"from": CannonRun.CANNON_POS, "to": z["to"], "t": z["t"], "max_t": z["max_t"]})
+	return out
 
 
 func _update_pickups() -> void:
@@ -674,8 +697,20 @@ func _update_ground_marks() -> void:
 		var p: Vector2 = b["pos"]
 		_ring(p, run.area(90.0), 0.06 * run.cfg.area_mult, Color(1, 0.3, 0.2, 0.9), 40)
 		_ring(p, run.area(90.0) * float(b["t"]), 0.04 * run.cfg.area_mult, Color(1, 0.3, 0.2, 0.5), 40)
+	# 박격포 착탄 예고 원 (떨어질수록 안쪽 원이 커짐)
+	var wm: WeaponMortar = run.weapon as WeaponMortar
+	if wm != null:
+		for sh in wm.shells:
+			var k: float = 1.0 - clampf(float(sh["t"]) / maxf(0.01, float(sh["max_t"])), 0.0, 1.0)
+			_ring(sh["to"], float(sh["radius"]), 0.03 * run.cfg.area_mult, Color(1, 0.55, 0.2, 0.45), 24)
+			_ring(sh["to"], float(sh["radius"]) * k, 0.03 * run.cfg.area_mult, Color(1, 0.55, 0.2, 0.3), 24)
+	if run.shell_zone_time > 0.0:
+		_ring(run.shell_zone_pos, run.area(CannonRun.SHELL_ZONE_RADIUS), 0.06 * run.cfg.area_mult, Color(1, 0.3, 0.2, 0.8), 48)
+	for z in run.zone_shells:
+		_ring(z["to"], run.area(CannonRun.SHELL_ZONE_SPLASH), 0.03 * run.cfg.area_mult, Color(1, 0.3, 0.2, 0.4), 20)
 	if run.aiming_skill >= 0:
-		_ring(mouse_sim_pos(), run.area(90.0), 0.05 * run.cfg.area_mult, Color(1, 1, 1, 0.7), 40)
+		var aim_r: float = CannonRun.SHELL_ZONE_RADIUS if run.skills[run.aiming_skill] == "shell_zone" else 90.0
+		_ring(mouse_sim_pos(), run.area(aim_r), 0.05 * run.cfg.area_mult, Color(1, 1, 1, 0.7), 40)
 	_im.surface_end()
 
 

@@ -563,7 +563,7 @@ func _update_info() -> void:
 const SKILL_ART: Dictionary = {
 	"barrage": "skill_barrage", "shockwave": "ws_skill_shockwave",
 	"overdrive": "ws_skill_overdrive", "prism_burst": "skill_prism_burst",
-	"beam_expand": "skill_beam_expand",
+	"beam_expand": "skill_beam_expand", "shell_zone": "skill_shell_zone",
 }
 
 
@@ -605,6 +605,9 @@ func _update_skills() -> void:
 			art.modulate = Color.WHITE
 		if s == "beam_expand" and run.beam_expand_time > 0.0:
 			st.text = "발동 %d" % int(ceil(run.beam_expand_time))
+			st.add_theme_color_override("font_color", UiTheme.GOLD)
+		elif s == "shell_zone" and run.shell_zone_time > 0.0:
+			st.text = "발동 %d" % int(ceil(run.shell_zone_time))
 			st.add_theme_color_override("font_color", UiTheme.GOLD)
 		elif s == "overdrive" and run.overdrive_time > 0.0:
 			st.text = "발동 %d" % int(ceil(run.overdrive_time))

@@ -137,6 +137,11 @@ var target_mode: int = 0
 var overdrive_time: float = 0.0
 var beam_expand_time: float = 0.0 ## 레이저 기본 스킬 "광선 확장" 남은 시간
 var prism_burst_time: float = 0.0 ## 레이저 전용 스킬: 남은 시간 동안 조사 대상 +2
+var shell_zone_time: float = 0.0 ## 박격포 기본 스킬 "포화 지대" 남은 시간
+var shell_zone_pos: Vector2 = Vector2.ZERO
+var shell_zone_accum: float = 0.0
+var zone_shells: Array[Dictionary] = [] ## 포화 지대가 떨어뜨리는 포탄 {to, t, max_t}
+var aftershock_triple_count: int = 0 ## 여진 5단계(삼중 충격) 발동 수 (모듈 시험용)
 var overheat_time: float = 0.0
 var aiming_skill: int = -1
 var pending_barrages: Array[Dictionary] = []
@@ -249,11 +254,11 @@ func get_stat(id: String, extra: int = 0) -> float:
 	match id:
 		"damage":
 			var v: float = cfg.base_damage * meta_damage_mult * pow(cfg.damage_mult, lv)
-			v *= 1.0 + 0.2 * trait_count("trait_heavy") - 0.05 * trait_count("trait_trigger")
+			v *= 1.0 + 0.2 * trait_count("trait_heavy") - 0.05 * trait_count("trait_trigger") - 0.05 * trait_count("trait_mortar_fuze")
 			return v * chassis.damage_mult * float(evolution_def.get("damage_mult", 1.0))
 		"fire_rate":
 			var v: float = cfg.base_fire_rate * pow(cfg.fire_rate_mult, lv)
-			v *= 1.0 + 0.15 * trait_count("trait_trigger") - 0.1 * trait_count("trait_heavy")
+			v *= 1.0 + 0.15 * trait_count("trait_trigger") - 0.1 * trait_count("trait_heavy") - 0.05 * trait_count("trait_mortar_charge")
 			v = minf(v, cfg.fire_rate_cap)
 			v *= chassis.fire_rate_mult * float(evolution_def.get("fire_rate_mult", 1.0))
 			if evolution_def.has("fire_rate_cap"):
@@ -1211,6 +1216,7 @@ func _update_skills(dt: float) -> void:
 		skill_cd[k] = maxf(0.0, float(skill_cd[k]) - dt)
 	prism_burst_time = maxf(0.0, prism_burst_time - dt)
 	beam_expand_time = maxf(0.0, beam_expand_time - dt)
+	_update_shell_zone(dt)
 	if overdrive_time > 0.0:
 		overdrive_time -= dt
 		if overdrive_time <= 0.0:
@@ -1220,7 +1226,7 @@ func _update_skills(dt: float) -> void:
 
 
 func skill_needs_aim(idx: int) -> bool:
-	return idx < skills.size() and skills[idx] == "barrage"
+	return idx < skills.size() and (skills[idx] == "barrage" or skills[idx] == "shell_zone")
 
 
 func cast_skill(idx: int, at: Vector2) -> void:
@@ -1253,7 +1259,37 @@ func cast_skill(idx: int, at: Vector2) -> void:
 		"prism_burst":
 			prism_burst_time = 6.0
 			Audio.play("overdrive", 1.3)
+		"shell_zone":
+			shell_zone_time = SHELL_ZONE_TIME
+			shell_zone_pos = at
+			shell_zone_accum = 0.0
+			Audio.play("barrage_call", 0.8)
 	skill_cd[s] = float(CardLibrary.SKILL_INFO[s]["cooldown"])
+
+
+## 포화 지대 (박격포 기본 스킬): 6초 동안 지정한 곳(반경 120)에 0.3초마다 포탄 한 발 (반경 50, 공격력 ×2.5)
+const SHELL_ZONE_TIME: float = 6.0
+const SHELL_ZONE_RADIUS: float = 120.0
+const SHELL_ZONE_EVERY: float = 0.3
+const SHELL_ZONE_SPLASH: float = 50.0
+const SHELL_ZONE_DMG: float = 2.5
+
+
+func _update_shell_zone(dt: float) -> void:
+	if shell_zone_time > 0.0:
+		shell_zone_time = maxf(0.0, shell_zone_time - dt)
+		shell_zone_accum += dt
+		while shell_zone_accum >= SHELL_ZONE_EVERY:
+			shell_zone_accum -= SHELL_ZONE_EVERY
+			var off: Vector2 = Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * area(SHELL_ZONE_RADIUS)
+			zone_shells.append({"to": shell_zone_pos + off, "t": 0.6, "max_t": 0.6})
+	for i in range(zone_shells.size() - 1, -1, -1):
+		var z: Dictionary = zone_shells[i]
+		z["t"] = float(z["t"]) - dt
+		if float(z["t"]) <= 0.0:
+			var roll: Array = _roll_damage()
+			_explode(z["to"], area(SHELL_ZONE_SPLASH), float(roll[0]) * SHELL_ZONE_DMG, bool(roll[1]), false)
+			zone_shells.remove_at(i)
 
 
 func _update_barrages(dt: float) -> void:

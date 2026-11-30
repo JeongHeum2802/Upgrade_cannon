@@ -843,6 +843,40 @@ def skill_beam_expand_icon():
 
 SKILL_ICONS.append(("skill_beam_expand", skill_beam_expand_icon))
 
+
+def ws_chassis_mortar():
+    # 올리브색 낮은 몸체 + 위로 비스듬히 선 짧고 굵은 포신 + 날아가는 포탄
+    bevel(part("cube", (-0.05, 0, 0.3), (0.34, 0.3, 0.17), "#8c9e66", jitter=0.0), 0.1, 3)
+    part("sphere", (0, 0, 0.1), (0.42, 0.42, 0.12), "#232327", seg=16, rings=6, smooth=True, jitter=0.0)
+    part("cyl", (0.2, 0, 0.55), (0.14, 0.14, 0.3), "#3c3c44", seg=14, rot=(0, 40, 0), jitter=0.0)
+    part("cyl", (0.4, 0, 0.78), (0.16, 0.16, 0.04), "#55555e", seg=14, rot=(0, 40, 0), jitter=0.0)
+    part("sphere", (0.62, -0.05, 1.02), (0.09, 0.09, 0.11), "#3c3c44", seg=12, rings=8, smooth=True, jitter=0.0)
+    part("cone", (0.55, -0.03, 0.94), (0.05, 0.05, 0.08), "#ffb02e", seg=5, depth=2.0, rot=(0, -140, 0), glow=True, jitter=0.0)
+
+
+WS_ICONS.append(("ws_chassis_mortar", ws_chassis_mortar))
+
+
+def skill_shell_zone_icon():
+    # 바닥의 넓은 빨간 지대 + 그 안에 떨어지는 포탄 여러 발
+    part("torus", (0, 0, 0.1), (0.48, 0.48, 0.48), "#d8322f", seg=28, r2=0.08, rot=(90, 0, 0), glow=True)
+    for (x, z) in [(-0.3, 0.5), (-0.05, 0.8), (0.22, 0.55), (0.38, 0.88), (0.0, 0.35)]:
+        part("sphere", (x, -0.1, z), (0.08, 0.08, 0.1), "#3c3c44", seg=12, rings=8, smooth=True, jitter=0.0)
+        part("cone", (x, -0.08, z + 0.16), (0.04, 0.04, 0.08), "#ffb02e", seg=5, depth=2.0, glow=True, jitter=0.0)
+
+
+SKILL_ICONS.append(("skill_shell_zone", skill_shell_zone_icon))
+
+
+def mod_aftershock_icon():
+    # 착탄 자리에서 겹겹이 퍼지는 충격 고리
+    for i, r in enumerate((0.18, 0.32, 0.46)):
+        part("torus", (0, 0, 0.15 + i * 0.12), (r, r, r), "#ff8a3d" if i % 2 else "#ffd23f", seg=24, r2=0.06 / (r * 4), rot=(80, 0, 0), glow=True)
+    part("sphere", (0, -0.05, 0.12), (0.12, 0.12, 0.08), "#3c3c44", seg=12, rings=6, smooth=True, jitter=0.0)
+
+
+MOD_ICONS.append(("mod_aftershock", mod_aftershock_icon))
+
 ICONS = "--icons" in argv
 reset()
 if ICONS:

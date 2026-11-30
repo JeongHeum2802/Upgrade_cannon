@@ -196,6 +196,11 @@ func _use_skills() -> void:
 			"shockwave":
 				if run.cannon_hp < run.get_stat("max_hp") * 0.6 and run.monsters.size() >= 10:
 					run.cast_skill(i, CannonRun.CANNON_POS)
+			"shell_zone":
+				# 적이 몰린 가장 가까운 곳에 포화 지대 (집중 포격과 같은 조건, 보스 단계엔 보스 위치)
+				var tz: CannonRun.Monster = run.boss_ref if run.phase == CannonRun.Phase.BOSS and run.boss_ref != null and not run.boss_ref.dead else _nearest()
+				if tz != null and (run.monsters.size() >= 8 or run.phase == CannonRun.Phase.BOSS):
+					run.cast_skill(i, tz.pos)
 			"beam_expand":
 				if run.monsters.size() >= 15 or run.phase == CannonRun.Phase.BOSS:
 					run.cast_skill(i, CannonRun.CANNON_POS)

@@ -31,6 +31,8 @@ const WORKSHOP: Array[Dictionary] = [
 		"max": 1, "costs": [60]},
 	{"id": "chassis_laser", "branch": "대포 차체", "name": "레이저 대포", "desc": "로드아웃에서 레이저 대포 선택 가능",
 		"max": 1, "costs": [120]},
+	{"id": "chassis_mortar", "branch": "대포 차체", "name": "박격포", "desc": "로드아웃에서 박격포 선택 가능",
+		"max": 1, "costs": [120]},
 ]
 
 var chips: int = 0

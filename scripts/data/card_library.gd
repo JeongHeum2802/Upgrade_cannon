@@ -60,6 +60,19 @@ const CARDS: Array[Dictionary] = [
 		"desc": "레이저가 사거리 끝까지\n뚫고 나가 선 위 모든 적 조사\n공격력 ×0.8",
 		"damage_mult": 0.8, "color": Color(0.5, 1.0, 0.7),
 		"params": {"pierce": true}},
+	# --- 박격포
+	{"id": "evo_mortar_heavy", "kind": "evolution", "name": "중박격포", "weight": 1.0, "requires": "",
+		"desc": "공격력 ×1.8, 연사 ×0.6\n폭발 반경 60 → 100",
+		"damage_mult": 1.8, "fire_rate_mult": 0.6, "color": Color(0.5, 0.45, 0.35),
+		"params": {"splash": 100.0, "shell_time": 1.0}},
+	{"id": "evo_mortar_cluster", "kind": "evolution", "name": "집속탄", "weight": 1.0, "requires": "",
+		"desc": "착탄 뒤 주변에 작은 폭발 5개\n(피해 40%, 반경 절반)\n공격력 ×0.9",
+		"damage_mult": 0.9, "color": Color(0.85, 0.7, 0.35),
+		"params": {"cluster": 5}},
+	{"id": "evo_mortar_salvo", "kind": "evolution", "name": "다연장", "weight": 1.0, "requires": "",
+		"desc": "연사 ×2.2, 공격력 ×0.55\n포탄이 더 빨리 떨어짐 (0.5초)",
+		"damage_mult": 0.55, "fire_rate_mult": 2.2, "color": Color(0.7, 0.4, 0.3),
+		"params": {"shell_time": 0.5, "splash": 50.0}},
 
 	# 모듈 (같은 모듈을 다시 고르면 강화, 최대 5단계)
 	{"id": "mod_fire", "kind": "module", "name": "화염탄", "weight": 3.0, "requires": "", "owner": "", "needs_tags": ["hits"], "tags": ["dot"],
@@ -83,6 +96,10 @@ const CARDS: Array[Dictionary] = [
 	{"id": "mod_lens", "kind": "module", "name": "굴절 렌즈", "weight": 3.0, "requires": "", "owner": "laser", "tags": ["beam"],
 		"desc": "레이저 증폭 상한 +0.25배\n(단계마다)",
 		"max_bonus": "과집광: 증폭이 최대에 닿으면 광선이 굵어지며 뒤의 적까지 관통"},
+	# --- 박격포 전용 모듈. 박격포를 해금하면 바로 열림
+	{"id": "mod_aftershock", "kind": "module", "name": "여진", "weight": 3.0, "requires": "", "owner": "mortar", "tags": ["area"],
+		"desc": "착탄 0.5초 뒤 같은 자리 2차 폭발\n(피해 25% + 단계당 10%)",
+		"max_bonus": "삼중 충격: 1초 뒤 반경 1.3배로 한 번 더 폭발"},
 
 	# 스킬 (W, E 칸을 카드로 채움)
 	{"id": "skill_shockwave", "kind": "skill", "name": "충격파", "weight": 2.0, "requires": "skill_shockwave", "owner": "", "tags": ["control"],
@@ -107,6 +124,11 @@ const CARDS: Array[Dictionary] = [
 		"desc": "코어 드롭 확률 2배\n고철 +5%"},
 	{"id": "trait_heavy", "kind": "trait", "name": "중탄", "weight": 2.0, "requires": "",
 		"desc": "공격력 +20%\n연사 -10%"},
+	# --- 박격포 전용 특성
+	{"id": "trait_mortar_charge", "kind": "trait", "name": "장약 증가", "weight": 2.0, "requires": "", "owner": "mortar",
+		"desc": "포탄 폭발 반경 +12%\n연사 -5%"},
+	{"id": "trait_mortar_fuze", "kind": "trait", "name": "신관 조정", "weight": 2.0, "requires": "", "owner": "mortar",
+		"desc": "포탄 비행 시간 -15%\n공격력 -5%"},
 ]
 
 const SKILL_INFO: Dictionary = {
@@ -114,6 +136,7 @@ const SKILL_INFO: Dictionary = {
 	"shockwave": {"name": "충격파", "cooldown": 35.0},
 	"overdrive": {"name": "오버드라이브", "cooldown": 60.0},
 	"prism_burst": {"name": "프리즘 폭주", "cooldown": 40.0},
+	"shell_zone": {"name": "포화 지대", "cooldown": 20.0, "desc": "마우스 위치 반경 120에 6초 동안 0.3초마다 포탄 (반경 50, 공격력 ×2.5) (박격포 기본 스킬)"},
 	"beam_expand": {"name": "광선 확장", "cooldown": 20.0, "desc": "7초간 사거리 +40%, 광선이 굵어져 옆의 적까지 맞히며 사거리 끝까지 관통 (레이저 대포 기본 스킬)"},
 }
 

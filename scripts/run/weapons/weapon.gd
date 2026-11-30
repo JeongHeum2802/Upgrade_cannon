@@ -12,6 +12,7 @@ static func create(type: String, owner_run: CannonRun) -> Weapon:
 	match type:
 		"beam": w = WeaponBeam.new()
 		"laser": w = WeaponLaser.new()
+		"mortar": w = WeaponMortar.new()
 		_: w = WeaponProjectile.new()
 	w.run = owner_run
 	return w
