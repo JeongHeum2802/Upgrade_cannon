@@ -35,18 +35,10 @@ const CARDS: Array[Dictionary] = [
 	# damage_mult / fire_rate_mult: 스탯 배율, fire_rate_cap: 진화 후 연사 상한(선택),
 	# params: 차체의 weapon_params를 덮어쓰는 무기 수치 ("weapon"을 바꾸면 발사 방식 자체가 바뀜), color: 대포 색
 	# --- 기본 대포
-	{"id": "evo_howitzer", "kind": "evolution", "name": "곡사포", "weight": 1.0, "requires": "",
-		"desc": "공격력 ×1.6, 연사 ×0.6\n명중 시 반경 60 폭발",
-		"damage_mult": 1.6, "fire_rate_mult": 0.6, "color": Color(0.85, 0.55, 0.3),
-		"params": {"weapon": "projectile", "bullet_speed": 420.0, "bullet_radius": 6.0, "splash": 60.0}, "tags": ["area"]},
 	{"id": "evo_gatling", "kind": "evolution", "name": "개틀링", "weight": 1.0, "requires": "",
 		"desc": "연사 ×2.5, 공격력 ×0.55\n연사 상한 25발",
 		"damage_mult": 0.55, "fire_rate_mult": 2.5, "fire_rate_cap": 25.0, "color": Color(0.8, 0.78, 0.35),
 		"params": {"weapon": "projectile", "bullet_radius": 3.0}},
-	{"id": "evo_railgun", "kind": "evolution", "name": "레일건", "weight": 1.0, "requires": "",
-		"desc": "공격력 ×2.2, 연사 ×0.5\n사거리 끝까지 관통하는 직선 사격",
-		"damage_mult": 2.2, "fire_rate_mult": 0.5, "color": Color(0.45, 0.7, 0.95),
-		"params": {"weapon": "beam"}, "tags": ["beam", "pierce"]},
 	# --- 레이저 대포
 	{"id": "evo_laser_prism", "kind": "evolution", "name": "프리즘 레이저", "weight": 1.0, "requires": "",
 		"desc": "레이저가 3갈래로 갈라져\n동시에 3기를 조사\n공격력 ×0.7",

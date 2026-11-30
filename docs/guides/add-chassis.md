@@ -65,7 +65,7 @@ description: Upgrade Cannon에 새 대포(차체)를 추가할 때 사용. 차�
 ```
 
 - `damage_mult`, `fire_rate_mult`: 스탯 배율. `fire_rate_cap`(선택): 진화 후 연사 상한.
-- `params`: 차체 `weapon_params` 를 덮어씀. `"weapon"` 을 바꾸면 발사 방식 자체가 바뀝니다 (레일건 = `beam`).
+- `params`: 차체 `weapon_params` 를 덮어씀. `"weapon"` 을 바꾸면 발사 방식 자체가 바뀝니다 (`beam` = 즉발 관통 사격).
 - `tags`: 진화로 더해지는 무기 태그 (`CannonRun.weapon_tags()`).
 - `color`: 진화 후 대포 색.
 
