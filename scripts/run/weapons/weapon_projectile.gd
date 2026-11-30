@@ -18,6 +18,7 @@ func fire(target: CannonRun.Monster, rng_px: float) -> void:
 	b.radius = float(param("bullet_radius", 4.0))
 	b.pierce = int(param("pierce", 0))
 	run.bullets.append(b)
+	run.vfx.emit(&"muzzle_heavy" if b.splash > 0.0 else &"muzzle", muzzle, dir, b.radius, Color.WHITE)
 	# 발사음: 폭발탄은 묵직하게, 아주 빠른 연사는 가볍게
 	if b.splash > 0.0:
 		Audio.play("fire_heavy")
