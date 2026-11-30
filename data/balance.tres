@@ -1,0 +1,38 @@
+[gd_resource type="Resource" script_class="BalanceConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/balance_config.gd" id="1_bal"]
+
+[resource]
+script = ExtResource("1_bal")
+budget_base = 24.0
+budget_growth = 1.105
+horde_count_mult = 14.0
+horde_count_start = 2.0
+horde_hp_mult = 0.62
+horde_dps_mult = 0.35
+horde_scrap_mult = 1.25
+max_monsters = 600
+hp_growth = 1.1
+damage_mult = 1.048
+fire_rate_mult = 1.033
+range_mult = 1.025
+max_hp_mult = 1.06
+regen_per_level = 0.002
+crit_per_level = 0.0125
+cost_growth = 1.086
+card_every_levels = 7
+evolution_level = 19
+module_slot_levels = PackedInt32Array(36, 72)
+elite_hp_mult = 7.0
+base_range = 1050.0
+range_cap = 1700.0
+camera_distance = 72.0
+camera_zoom_min = 22.0
+camera_zoom_max = 120.0
+spawn_distance = 1800.0
+monster_speed_mult = 2.5
+area_mult = 1.8
+bullet_speed_mult = 2.4
+camera_h_offset = 9.8
+monster_size_mult = 2.4
+module_slots_start = 2
