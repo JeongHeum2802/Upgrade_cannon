@@ -22,6 +22,10 @@ func _ready() -> void:
 	if args.size() > 2:
 		_count = int(args[2])
 	DirAccess.make_dir_recursive_absolute(_out)
+	# 프로젝트 안(sim_out/...)에 찍어도 에디터가 PNG 를 임포트하지 않도록
+	var ig: FileAccess = FileAccess.open(_out.path_join(".gdignore"), FileAccess.WRITE)
+	if ig != null:
+		ig.close()
 	MetaState.selected_chassis = "basic"
 	MetaState.selected_region = "grassland"
 	seed(7)

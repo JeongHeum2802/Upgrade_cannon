@@ -29,6 +29,7 @@ class Layer:
 	var bounce: bool = false ## 바닥에서 튐
 	var size_exp: float = 1.0 ## 크기 변화 곡선 (작을수록 처음에 빨리 커짐, 클수록 끝에 몰림)
 	var col_exp: float = 1.0 ## 색 변화 곡선
+	var pop: bool = false ## 끝에서 쪼그라들며 사라짐 (불투명 로우폴리 연기·불덩이)
 	var n: int = 0
 	var pos: PackedVector3Array = PackedVector3Array()
 	var vel: PackedVector3Array = PackedVector3Array()
@@ -114,7 +115,8 @@ func _ready() -> void:
 	_puff = _layer(ico, puff_mat, Orient.MESH, 220, true)
 	_puff.gravity = -1.6
 	_puff.drag = 2.2
-	_puff.size_exp = 0.45
+	_puff.size_exp = 0.35
+	_puff.pop = true
 	var chunk_mat: StandardMaterial3D = StandardMaterial3D.new()
 	chunk_mat.vertex_color_use_as_albedo = true
 	chunk_mat.roughness = 0.85
@@ -270,8 +272,8 @@ func _muzzle(dir2: Vector2, heavy: bool) -> void:
 		_smoke_cd = 0.07
 		for i in _count(3 if heavy else 2):
 			var v: Vector3 = d * rng.randf_range(1.5, 3.5) * k + _rand_unit() * 0.6 + Vector3(0, 0.6, 0)
-			_spawn(_puff, tip + d * 0.25, v, rng.randf_range(0.55, 0.9) * k, 0.2 * k, rng.randf_range(0.6, 0.85) * k,
-					Color(0.95, 0.93, 0.88, 0.55), Color(0.82, 0.82, 0.8, 0.0), _rand_unit(), 0.0)
+			_spawn(_puff, tip + d * 0.25, v, rng.randf_range(0.45, 0.7) * k, 0.14 * k, rng.randf_range(0.32, 0.42) * k,
+					Color(0.93, 0.92, 0.88), Color(0.72, 0.72, 0.7), _rand_unit(), 0.0)
 	if _casing_cd <= 0.0:
 		_casing_cd = 0.06
 		var c: Vector3 = Vector3(0.0, view.muzzle_world(d).y + 0.1, 0.0) - d * 0.2
@@ -306,11 +308,11 @@ func _kill(pos2: Vector2, radius_px: float, col: Color) -> void:
 	var r: float = maxf(0.25, radius_px * PX)
 	var c: Vector3 = view.to_world(pos2, r * 0.7)
 	_spawn(_dot, c, Vector3.ZERO, 0.1, r * 2.4, r * 1.6, Color(1, 1, 1, 0.55), Color(1, 0.9, 0.7, 0.0))
-	var light: Color = col.lerp(Color.WHITE, 0.35)
+	var light: Color = col.lerp(Color.WHITE, 0.45)
 	for i in _count(4):
 		var o: Vector3 = _rand_unit() * r * 0.4
 		var v: Vector3 = Vector3(o.x, absf(o.y), o.z).normalized() * rng.randf_range(1.5, 3.0) + Vector3(0, 0.8, 0)
-		_spawn(_puff, c + o, v, rng.randf_range(0.32, 0.5), r * 0.45, r * rng.randf_range(1.0, 1.35), Color(light.r, light.g, light.b, 0.85), Color(light.r, light.g, light.b, 0.0), _rand_unit(), 1.0)
+		_spawn(_puff, c + o, v, rng.randf_range(0.3, 0.45), r * 0.3, r * rng.randf_range(0.6, 0.8), light, col.lerp(Color.WHITE, 0.7), _rand_unit(), 0.3)
 	for i in _count(8):
 		var v: Vector3 = _rand_unit()
 		v.y = absf(v.y) * 0.6 + 0.4
@@ -328,17 +330,17 @@ func _explode(pos2: Vector2, radius_px: float, _col: Color) -> void:
 	_spawn(_dot, g + Vector3(0, r * 0.45, 0), Vector3.ZERO, 0.13, r * 2.2, r * 1.4, Color(1.0, 0.95, 0.8, 1.0), Color(1.0, 0.5, 0.15, 0.0))
 	_spawn(_scorch, g + Vector3(0, 0.035, 0), Vector3.ZERO, 5.0, r * 1.5, r * 1.6, Color(0.07, 0.05, 0.04, 0.55), Color(0.07, 0.05, 0.04, 0.0), Vector3(rng.randf() * TAU, 0, 0))
 	# 불덩이: 하얗게 달아올랐다가 주황 → 검붉게 식음
-	for i in _count(7):
+	for i in _count(6):
 		var o: Vector3 = Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)) * r * 0.35
 		var v: Vector3 = Vector3(o.x, 0, o.z) * 2.5 + Vector3(0, rng.randf_range(0.8, 1.6) * r, 0)
-		_spawn(_puff, g + o + Vector3(0, r * 0.25, 0), v, rng.randf_range(0.3, 0.48), r * 0.3, r * rng.randf_range(0.5, 0.75),
-				Color(1.0, 0.85, 0.45, 1.0), Color(0.45, 0.12, 0.05, 0.0), _rand_unit(), 2.5)
+		_spawn(_puff, g + o + Vector3(0, r * 0.25, 0), v, rng.randf_range(0.32, 0.5), r * 0.25, r * rng.randf_range(0.4, 0.55),
+				Color(1.0, 0.82, 0.35), Color(0.85, 0.28, 0.08), _rand_unit(), 2.5)
 	# 검은 연기: 천천히 피어오름
-	for i in _count(6):
+	for i in _count(4):
 		var o: Vector3 = Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)) * r * 0.45
 		var v: Vector3 = Vector3(o.x, 0, o.z) * 1.2 + Vector3(0, rng.randf_range(0.6, 1.4), 0)
-		_spawn(_puff, g + o + Vector3(0, r * 0.3, 0), v, rng.randf_range(1.0, 1.7), r * 0.25, r * rng.randf_range(0.65, 0.95),
-				Color(0.28, 0.26, 0.25, 0.7), Color(0.55, 0.53, 0.5, 0.0), _rand_unit(), 0.0)
+		_spawn(_puff, g + o + Vector3(0, r * 0.3, 0), v, rng.randf_range(0.9, 1.4), r * 0.18, r * rng.randf_range(0.38, 0.5),
+				Color(0.36, 0.34, 0.33), Color(0.62, 0.6, 0.58), _rand_unit(), 0.0)
 	for i in _count(14):
 		var v: Vector3 = _rand_unit()
 		v.y = absf(v.y) * 0.8 + 0.2
@@ -424,6 +426,7 @@ func _update_layer(l: Layer, dt: float) -> void:
 	var orient: int = l.orient
 	var bounce: bool = l.bounce
 	var sx: float = l.size_exp
+	var pop: bool = l.pop
 	var cx: float = l.col_exp
 	var w: int = 0
 	for i in l.n:
@@ -457,6 +460,8 @@ func _update_layer(l: Layer, dt: float) -> void:
 		c1[w] = c1[i]
 		var t: float = 1.0 - lf / mx
 		var s: float = lerpf(s0[w], s1[w], pow(t, sx))
+		if pop:
+			s *= 1.0 - t * t * t
 		var c: Color = c0[w].lerp(c1[w], pow(t, cx))
 		var xf: Transform3D
 		match orient:
