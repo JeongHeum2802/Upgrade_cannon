@@ -4,8 +4,8 @@ extends Node
 
 
 func _ready() -> void:
-	MetaState.levels = {"chassis_laser": 1, "module_split": 1}
-	for ch in ["basic", "laser"]:
+	MetaState.levels = {"chassis_laser": 1, "chassis_mortar": 1, "module_split": 1}
+	for ch in ["basic", "laser", "mortar"]:
 		MetaState.selected_chassis = ch
 		var run: CannonRun = CannonRun.new()
 		add_child(run)
@@ -17,8 +17,10 @@ func _ready() -> void:
 		run.module_slots = 5
 		if ch == "basic":
 			run.modules = {"mod_fire": 5, "mod_frost": 5, "mod_chain": 5, "mod_split": 5, "mod_explode": 5}
-		else:
+		elif ch == "laser":
 			run.modules = {"mod_lens": 5}
+		else:
+			run.modules = {"mod_aftershock": 5}
 		run.debug_spawn_stress(250)
 		# 단단한 적(엘리트 갑각충)도 섞어야 빙결·과집광이 일어남 (약한 적은 한 방에 죽음)
 		for i in 30:
@@ -49,6 +51,8 @@ func _ready() -> void:
 				ramp_max_seen = maxf(ramp_max_seen, wl.ramp_t)
 		print("ramp_t 최대 ", ramp_max_seen)
 		print("  대폭발 연쇄 %d회" % run.boom_chain_count)
+		if ch == "mortar":
+			print("  삼중 충격(여진 5단계) %d회" % run.aftershock_triple_count)
 		print("%s: 빙결 시작 %d, 연쇄 분열 파편(스텝 누적) %d, 동시 화상 최대 %d, 과집광 스텝 %d, 처치 %d" % [ch, frozen, gen2, burning_max, overfocus, run.kills])
 		run.queue_free()
 	get_tree().quit()

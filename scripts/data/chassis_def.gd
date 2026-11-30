@@ -7,6 +7,7 @@ extends Resource
 const PATHS: Array[String] = [
 	"res://data/chassis/basic.tres",
 	"res://data/chassis/laser.tres",
+	"res://data/chassis/mortar.tres",
 ]
 
 @export var id: String = "basic"

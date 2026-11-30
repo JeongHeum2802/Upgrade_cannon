@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="ChassisDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/chassis_def.gd" id="1_ch"]
+
+[resource]
+script = ExtResource("1_ch")
+id = "mortar"
+display_name = "박격포"
+description = "포탄을 높이 쏘아 올려 적이 다가올 자리에 떨어뜨리고, 떨어진 곳 주변에 폭발 피해를 줍니다. 연사는 느리지만 한 발이 무겁습니다. 떼거리에 강하고 보스 하나를 상대로는 약합니다."
+unlock_id = "chassis_mortar"
+damage_mult = 1.3
+fire_rate_mult = 0.5
+range_mult = 1.1
+hp_mult = 1.0
+weapon_params = {
+"shell_time": 0.8,
+"splash": 50.0,
+"weapon": "mortar"
+}
+evolution_ids = PackedStringArray("evo_mortar_heavy", "evo_mortar_cluster", "evo_mortar_salvo")
+body_color = Color(0.55, 0.62, 0.4, 1)
+tags = PackedStringArray("hits", "area")
+starting_skill = "shell_zone"
+barrel_length = 0.55
+barrel_radius = 0.19
