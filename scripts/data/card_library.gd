@@ -62,7 +62,7 @@ const CARDS: Array[Dictionary] = [
 		"params": {"pierce": true}},
 	# --- 박격포
 	{"id": "evo_mortar_heavy", "kind": "evolution", "name": "중박격포", "weight": 1.0, "requires": "",
-		"desc": "공격력 ×1.8, 연사 ×0.6\n폭발 반경 60 → 100",
+		"desc": "공격력 ×1.8, 연사 ×0.6\n폭발 반경 50 → 100",
 		"damage_mult": 1.8, "fire_rate_mult": 0.6, "color": Color(0.5, 0.45, 0.35),
 		"params": {"splash": 100.0, "shell_time": 1.0}},
 	{"id": "evo_mortar_cluster", "kind": "evolution", "name": "집속탄", "weight": 1.0, "requires": "",
