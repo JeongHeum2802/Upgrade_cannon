@@ -996,7 +996,7 @@ func _roll_damage() -> Array:
 	return [dmg, crit]
 
 
-## 선분 위의 모든 적에게 피해 (레일건, 관통 레이저)
+## 선분 위의 모든 적에게 피해 (beam 무기, 관통 레이저)
 func _line_damage(from: Vector2, to: Vector2, dmg: float, crit: bool, show: bool, on_hit: bool) -> void:
 	var mid: Vector2 = (from + to) * 0.5
 	for idx in _query(mid, from.distance_to(to) * 0.5 + 10.0):

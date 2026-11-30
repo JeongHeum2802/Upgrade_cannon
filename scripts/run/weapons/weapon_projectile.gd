@@ -1,6 +1,6 @@
 class_name WeaponProjectile
 extends Weapon
-## 탄환 발사 (기본 대포, 곡사포, 개틀링). params: bullet_speed, bullet_radius, splash, pierce(추가로 뚫는 적 수)
+## 탄환 발사 (기본 대포, 개틀링). params: bullet_speed, bullet_radius, splash, pierce(추가로 뚫는 적 수)
 
 
 func fire(target: CannonRun.Monster, rng_px: float) -> void:
