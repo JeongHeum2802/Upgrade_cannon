@@ -1,0 +1,514 @@
+class_name RunVfx3D
+extends Node3D
+## 전투 연출 이펙트 (보기 전용): 탄 발광과 꼬리, 총구 섬광, 탄피, 피격 불꽃, 처치 파편, 폭발, 그을음.
+## CannonRun.vfx 시그널을 받아 가벼운 CPU 파티클을 MultiMesh 로 그립니다. 시뮬레이션 상태는 읽기만 하고
+## 난수도 따로 쓰므로 전투 결과(밸런스)에는 영향이 없습니다.
+## 그래픽 품질(Settings.quality)에 따라 파티클 수와 빛 효과를 줄입니다: 낮음 45%, 보통 75%(점광원 없음), 높음 100%.
+
+const PX: float = RunView3D.PX
+const ADD_SHADER: Shader = preload("res://assets/shaders/vfx_add.gdshader")
+const SOFT_SHADER: Shader = preload("res://assets/shaders/vfx_soft.gdshader")
+const PUFF_SHADER: Shader = preload("res://assets/shaders/vfx_puff.gdshader")
+
+enum Orient { BILLBOARD, STREAK, GROUND, MESH }
+
+## 기본 대포 탄 색 (진화하면 차체 색으로 물듦)
+const BULLET_COL: Color = Color(1.0, 0.66, 0.26)
+const BULLET_HEAD: Color = Color(1.0, 0.93, 0.75)
+const CRIT_COL: Color = Color(1.0, 0.32, 0.16)
+const SPLINTER_COL: Color = Color(0.8, 0.55, 1.0)
+const BULLET_Y: float = 0.6 ## 탄이 나는 높이 (m)
+
+
+class Layer:
+	var mm: MultiMesh
+	var orient: int = 0
+	var cap: int = 0
+	var gravity: float = 0.0 ## 아래로 당기는 가속 (음수면 떠오름)
+	var drag: float = 0.0 ## 초당 속도 감쇠
+	var bounce: bool = false ## 바닥에서 튐
+	var size_exp: float = 1.0 ## 크기 변화 곡선 (작을수록 처음에 빨리 커짐, 클수록 끝에 몰림)
+	var col_exp: float = 1.0 ## 색 변화 곡선
+	var n: int = 0
+	var pos: PackedVector3Array = PackedVector3Array()
+	var vel: PackedVector3Array = PackedVector3Array()
+	var axis: PackedVector3Array = PackedVector3Array() ## STREAK: 고정 방향·길이(0이면 속도 방향) / MESH: 회전축 / GROUND: x = 각도
+	var life: PackedFloat32Array = PackedFloat32Array()
+	var max_life: PackedFloat32Array = PackedFloat32Array()
+	var size0: PackedFloat32Array = PackedFloat32Array()
+	var size1: PackedFloat32Array = PackedFloat32Array()
+	var spin: PackedFloat32Array = PackedFloat32Array() ## STREAK: 잔상 시간(초) / MESH: 회전 속도
+	var emit: PackedFloat32Array = PackedFloat32Array()
+	var col0: PackedColorArray = PackedColorArray()
+	var col1: PackedColorArray = PackedColorArray()
+
+	func alloc(c: int) -> void:
+		cap = c
+		pos.resize(c)
+		vel.resize(c)
+		axis.resize(c)
+		life.resize(c)
+		max_life.resize(c)
+		size0.resize(c)
+		size1.resize(c)
+		spin.resize(c)
+		emit.resize(c)
+		col0.resize(c)
+		col1.resize(c)
+		mm.instance_count = c
+		mm.visible_instance_count = 0
+
+
+var view: RunView3D
+var run: CannonRun
+var rng: RandomNumberGenerator = RandomNumberGenerator.new() ## 시뮬레이션 난수와 분리
+
+var _dot: Layer ## 가산 발광 점 (섬광, 탄 머리)
+var _star: Layer ## 네 갈래 별빛 (총구, 치명타)
+var _streak: Layer ## 불꽃 줄기, 총구 화염
+var _floor_flash: Layer ## 폭발 바닥 섬광
+var _scorch: Layer ## 그을음 자국
+var _puff: Layer ## 연기와 불덩이 (로우폴리)
+var _chunk: Layer ## 처치 파편, 흙 조각
+var _casing: Layer ## 탄피
+var _trail_mm: MultiMesh ## 탄 꼬리 (매 프레임 탄 목록에서 다시 그림)
+var _head_mm: MultiMesh ## 탄 머리 발광
+var _muzzle_light: OmniLight3D
+var _boom_light: OmniLight3D
+var _cam_basis: Basis = Basis.IDENTITY
+var _smoke_cd: float = 0.0
+var _casing_cd: float = 0.0
+var _quality: int = 2
+var _mult: float = 1.0
+
+
+func _ready() -> void:
+	rng.randomize()
+	var quad: QuadMesh = QuadMesh.new()
+	var plane: PlaneMesh = PlaneMesh.new()
+	plane.size = Vector2.ONE
+	var ico: Mesh = _make_icosa()
+	_dot = _layer(quad, _add_mat(0, 2.2), Orient.BILLBOARD, 420)
+	_star = _layer(quad, _add_mat(2, 2.6), Orient.BILLBOARD, 80)
+	_streak = _layer(quad, _add_mat(1, 2.4), Orient.STREAK, 700)
+	_streak.gravity = 22.0
+	_streak.drag = 1.5
+	_floor_flash = _layer(plane, _add_mat(0, 1.6), Orient.GROUND, 40)
+	_floor_flash.size_exp = 0.4
+	var soft: ShaderMaterial = ShaderMaterial.new()
+	soft.shader = SOFT_SHADER
+	_scorch = _layer(plane, soft, Orient.GROUND, 48)
+	_scorch.col_exp = 3.0
+	var puff_mat: ShaderMaterial = ShaderMaterial.new()
+	puff_mat.shader = PUFF_SHADER
+	_puff = _layer(ico, puff_mat, Orient.MESH, 320, true)
+	_puff.gravity = -1.6
+	_puff.drag = 2.2
+	_puff.size_exp = 0.45
+	var chunk_mat: StandardMaterial3D = StandardMaterial3D.new()
+	chunk_mat.vertex_color_use_as_albedo = true
+	chunk_mat.roughness = 0.85
+	chunk_mat.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
+	_chunk = _layer(ico, chunk_mat, Orient.MESH, 320)
+	_chunk.gravity = 28.0
+	_chunk.drag = 0.4
+	_chunk.bounce = true
+	_chunk.size_exp = 5.0
+	var cyl: CylinderMesh = CylinderMesh.new()
+	cyl.top_radius = 0.5
+	cyl.bottom_radius = 0.5
+	cyl.height = 1.8
+	cyl.radial_segments = 6
+	cyl.rings = 1
+	var brass: StandardMaterial3D = StandardMaterial3D.new()
+	brass.vertex_color_use_as_albedo = true
+	brass.metallic = 0.7
+	brass.roughness = 0.35
+	_casing = _layer(cyl, brass, Orient.MESH, 48)
+	_casing.gravity = 26.0
+	_casing.bounce = true
+	_casing.size_exp = 6.0
+	# 탄: 꼬리(줄기) + 머리(점)
+	_trail_mm = _layer(quad, _add_mat(1, 2.2), Orient.STREAK, 1).mm
+	_head_mm = _layer(quad, _add_mat(0, 2.6), Orient.BILLBOARD, 1).mm
+	_trail_mm.instance_count = RunView3D.MAX_BULLETS
+	_head_mm.instance_count = RunView3D.MAX_BULLETS
+	_muzzle_light = _light(Color(1.0, 0.72, 0.4))
+	_boom_light = _light(Color(1.0, 0.55, 0.25))
+	_apply_quality()
+	Settings.changed.connect(_apply_quality)
+
+
+func _apply_quality() -> void:
+	_quality = clampi(Settings.quality, 0, 2)
+	_mult = [0.45, 0.75, 1.0][_quality]
+	if _quality < 2:
+		_muzzle_light.visible = false
+		_boom_light.visible = false
+
+
+func _light(c: Color) -> OmniLight3D:
+	var l: OmniLight3D = OmniLight3D.new()
+	l.light_color = c
+	l.light_energy = 0.0
+	l.omni_range = 5.0
+	l.shadow_enabled = false
+	l.visible = false
+	add_child(l)
+	return l
+
+
+func _add_mat(shape: int, energy: float) -> ShaderMaterial:
+	var m: ShaderMaterial = ShaderMaterial.new()
+	m.shader = ADD_SHADER
+	m.set_shader_parameter("shape", shape)
+	m.set_shader_parameter("energy", energy)
+	return m
+
+
+func _layer(mesh: Mesh, mat: Material, orient: int, cap: int, custom: bool = false) -> Layer:
+	var l: Layer = Layer.new()
+	l.orient = orient
+	var mm: MultiMesh = MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.use_custom_data = custom
+	mm.mesh = mesh
+	l.mm = mm
+	l.alloc(cap)
+	var mmi: MultiMeshInstance3D = MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	mmi.material_override = mat
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# 화면 어디서든 보이도록 넉넉한 경계 (파티클이 움직여도 잘리지 않게)
+	mmi.custom_aabb = AABB(Vector3(-200, -20, -200), Vector3(400, 80, 400))
+	add_child(mmi)
+	return l
+
+
+## 면 법선이 평평한 20면체 (로우폴리 연기·파편용, 반경 1)
+func _make_icosa() -> Mesh:
+	var t: float = (1.0 + sqrt(5.0)) / 2.0
+	var v: Array[Vector3] = [
+		Vector3(-1, t, 0), Vector3(1, t, 0), Vector3(-1, -t, 0), Vector3(1, -t, 0),
+		Vector3(0, -1, t), Vector3(0, 1, t), Vector3(0, -1, -t), Vector3(0, 1, -t),
+		Vector3(t, 0, -1), Vector3(t, 0, 1), Vector3(-t, 0, -1), Vector3(-t, 0, 1)]
+	var f: Array[int] = [0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8,
+		3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1]
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	for i in range(0, f.size(), 3):
+		# 바깥을 향하도록 감는 방향을 맞춤 (Godot 은 시계 방향이 앞면)
+		st.add_vertex(v[f[i]].normalized())
+		st.add_vertex(v[f[i + 2]].normalized())
+		st.add_vertex(v[f[i + 1]].normalized())
+	st.generate_normals()
+	return st.commit()
+
+
+# =====================================================================
+# 사건 → 이펙트
+# =====================================================================
+
+func on_event(kind: StringName, pos: Vector2, dir: Vector2, size: float, color: Color) -> void:
+	if not view.is_processing():
+		return # 헤드리스 봇 시뮬레이션: 그리지 않음
+	match kind:
+		&"muzzle": _muzzle(dir, false)
+		&"muzzle_heavy": _muzzle(dir, true)
+		&"hit": _hit(pos, dir, size, false)
+		&"hit_crit": _hit(pos, dir, size, true)
+		&"kill": _kill(pos, size, color)
+		&"explode": _explode(pos, size, color)
+
+
+func _count(n: int) -> int:
+	return maxi(1, int(round(float(n) * _mult)))
+
+
+func _rand_unit() -> Vector3:
+	var z: float = rng.randf_range(-1.0, 1.0)
+	var a: float = rng.randf() * TAU
+	var r: float = sqrt(1.0 - z * z)
+	return Vector3(r * cos(a), z, r * sin(a))
+
+
+func _muzzle(dir2: Vector2, heavy: bool) -> void:
+	var d: Vector3 = Vector3(dir2.x, 0.0, dir2.y).normalized()
+	var tip: Vector3 = view.muzzle_world(d)
+	var k: float = 1.45 if heavy else 1.0
+	var hot: Color = Color(1.0, 0.86, 0.55, 1.0)
+	var fade: Color = Color(1.0, 0.45, 0.15, 0.0)
+	_spawn(_star, tip + d * 0.15, Vector3.ZERO, 0.07, 1.25 * k, 0.8 * k, hot, fade)
+	_spawn(_dot, tip + d * 0.3, Vector3.ZERO, 0.08, 1.4 * k, 0.9 * k, Color(1.0, 0.7, 0.35, 0.9), fade)
+	# 앞으로 뿜는 화염 세 갈래
+	_spawn(_streak, tip + d * 1.5 * k, Vector3.ZERO, 0.06, 0.55 * k, 0.35 * k, hot, fade, d * 1.5 * k)
+	var side: Vector3 = Vector3(-d.z, 0.0, d.x)
+	for s in [-1.0, 1.0]:
+		var dd: Vector3 = (d + side * 0.55 * s).normalized()
+		_spawn(_streak, tip + dd * 0.7 * k, Vector3.ZERO, 0.05, 0.3 * k, 0.2 * k, hot, fade, dd * 0.7 * k)
+	for i in _count(4 if heavy else 3):
+		var v: Vector3 = (d + _rand_unit() * 0.45).normalized() * rng.randf_range(12.0, 22.0)
+		_spawn(_streak, tip, v, rng.randf_range(0.1, 0.18), 0.07, 0.04, Color(1, 0.9, 0.6, 1), Color(1, 0.4, 0.1, 0), Vector3.ZERO, 0.022)
+	if _smoke_cd <= 0.0:
+		_smoke_cd = 0.07
+		for i in _count(3 if heavy else 2):
+			var v: Vector3 = d * rng.randf_range(1.5, 3.5) * k + _rand_unit() * 0.6 + Vector3(0, 0.6, 0)
+			_spawn(_puff, tip + d * 0.25, v, rng.randf_range(0.55, 0.9) * k, 0.2 * k, rng.randf_range(0.6, 0.85) * k,
+					Color(0.95, 0.93, 0.88, 0.55), Color(0.82, 0.82, 0.8, 0.0), _rand_unit(), 0.0)
+	if _casing_cd <= 0.0:
+		_casing_cd = 0.06
+		var c: Vector3 = Vector3(0.0, view.muzzle_world(d).y + 0.1, 0.0) - d * 0.2
+		var v: Vector3 = side * rng.randf_range(2.5, 4.0) + Vector3(0, rng.randf_range(4.0, 6.0), 0) - d * rng.randf_range(0.5, 1.5)
+		var brass: Color = Color(0.95, 0.72, 0.3)
+		_spawn(_casing, c + side * 0.5, v, rng.randf_range(1.3, 1.8), 0.11 * k, 0.03, brass, brass, _rand_unit(), rng.randf_range(12.0, 20.0))
+	if _quality >= 2:
+		_muzzle_light.position = tip + Vector3(0, 0.3, 0)
+		_muzzle_light.light_energy = 3.5 * k
+		_muzzle_light.omni_range = 5.0 * k
+		_muzzle_light.visible = true
+	view.recoil(1.0 if not heavy else 1.4)
+
+
+func _hit(pos2: Vector2, dir2: Vector2, size: float, crit: bool) -> void:
+	var p: Vector3 = view.to_world(pos2, BULLET_Y)
+	var d: Vector3 = Vector3(dir2.x, 0.0, dir2.y).normalized()
+	var small: bool = size < 3.5 # 분열탄 파편
+	var k: float = 0.6 if small else (1.5 if crit else 1.0)
+	_spawn(_dot, p, Vector3.ZERO, 0.09, 1.0 * k, 0.6 * k, Color(1.0, 0.9, 0.65, 1.0), Color(1.0, 0.5, 0.2, 0.0))
+	if crit:
+		_spawn(_star, p, Vector3.ZERO, 0.12, 1.8, 1.0, Color(1.0, 0.55, 0.3, 1.0), Color(1.0, 0.2, 0.1, 0.0))
+	var n: int = 2 if small else (9 if crit else 5)
+	for i in _count(n):
+		var v: Vector3 = (-d + _rand_unit() * 0.95).normalized() * rng.randf_range(6.0, 14.0) * (1.2 if crit else 1.0)
+		v.y = absf(v.y) + rng.randf_range(1.0, 4.0)
+		var c0: Color = Color(1.0, 0.95, 0.65, 1.0) if not crit else Color(1.0, 0.7, 0.4, 1.0)
+		_spawn(_streak, p, v, rng.randf_range(0.16, 0.3), 0.075, 0.04, c0, Color(1.0, 0.35, 0.08, 0.0), Vector3.ZERO, 0.03)
+
+
+func _kill(pos2: Vector2, radius_px: float, col: Color) -> void:
+	var r: float = maxf(0.25, radius_px * PX)
+	var c: Vector3 = view.to_world(pos2, r * 0.7)
+	_spawn(_dot, c, Vector3.ZERO, 0.1, r * 2.4, r * 1.6, Color(1, 1, 1, 0.55), Color(1, 0.9, 0.7, 0.0))
+	var light: Color = col.lerp(Color.WHITE, 0.35)
+	for i in _count(4):
+		var o: Vector3 = _rand_unit() * r * 0.4
+		var v: Vector3 = Vector3(o.x, absf(o.y), o.z).normalized() * rng.randf_range(1.5, 3.0) + Vector3(0, 0.8, 0)
+		_spawn(_puff, c + o, v, rng.randf_range(0.32, 0.5), r * 0.45, r * rng.randf_range(1.0, 1.35), Color(light.r, light.g, light.b, 0.85), Color(light.r, light.g, light.b, 0.0), _rand_unit(), 1.0)
+	for i in _count(8):
+		var v: Vector3 = _rand_unit()
+		v.y = absf(v.y) * 0.6 + 0.4
+		v = v.normalized() * rng.randf_range(3.0, 7.0) * clampf(r, 0.5, 1.5) + Vector3(0, rng.randf_range(2.0, 5.0), 0)
+		var cc: Color = col.darkened(rng.randf_range(0.0, 0.35))
+		_spawn(_chunk, c + _rand_unit() * r * 0.3, v, rng.randf_range(0.7, 1.1), r * rng.randf_range(0.2, 0.32), 0.0, cc, cc, _rand_unit(), rng.randf_range(8.0, 16.0))
+	if radius_px > 60.0: # 보스는 크게 한 번 터짐
+		_explode(pos2, radius_px * 1.4, Color())
+
+
+func _explode(pos2: Vector2, radius_px: float, _col: Color) -> void:
+	var r: float = maxf(0.4, radius_px * PX)
+	var g: Vector3 = view.to_world(pos2, 0.0)
+	_spawn(_floor_flash, g + Vector3(0, 0.06, 0), Vector3.ZERO, 0.2, r * 1.2, r * 2.4, Color(1.0, 0.7, 0.35, 1.0), Color(1.0, 0.4, 0.1, 0.0), Vector3(rng.randf() * TAU, 0, 0))
+	_spawn(_dot, g + Vector3(0, r * 0.45, 0), Vector3.ZERO, 0.13, r * 2.2, r * 1.4, Color(1.0, 0.95, 0.8, 1.0), Color(1.0, 0.5, 0.15, 0.0))
+	_spawn(_scorch, g + Vector3(0, 0.035, 0), Vector3.ZERO, 5.0, r * 1.5, r * 1.6, Color(0.07, 0.05, 0.04, 0.55), Color(0.07, 0.05, 0.04, 0.0), Vector3(rng.randf() * TAU, 0, 0))
+	# 불덩이: 하얗게 달아올랐다가 주황 → 검붉게 식음
+	for i in _count(7):
+		var o: Vector3 = Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)) * r * 0.35
+		var v: Vector3 = Vector3(o.x, 0, o.z) * 2.5 + Vector3(0, rng.randf_range(0.8, 1.6) * r, 0)
+		_spawn(_puff, g + o + Vector3(0, r * 0.25, 0), v, rng.randf_range(0.3, 0.48), r * 0.3, r * rng.randf_range(0.5, 0.75),
+				Color(1.0, 0.85, 0.45, 1.0), Color(0.45, 0.12, 0.05, 0.0), _rand_unit(), 2.5)
+	# 검은 연기: 천천히 피어오름
+	for i in _count(6):
+		var o: Vector3 = Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)) * r * 0.45
+		var v: Vector3 = Vector3(o.x, 0, o.z) * 1.2 + Vector3(0, rng.randf_range(0.6, 1.4), 0)
+		_spawn(_puff, g + o + Vector3(0, r * 0.3, 0), v, rng.randf_range(1.0, 1.7), r * 0.25, r * rng.randf_range(0.65, 0.95),
+				Color(0.28, 0.26, 0.25, 0.7), Color(0.55, 0.53, 0.5, 0.0), _rand_unit(), 0.0)
+	for i in _count(14):
+		var v: Vector3 = _rand_unit()
+		v.y = absf(v.y) * 0.8 + 0.2
+		v = v.normalized() * rng.randf_range(5.0, 9.0) * clampf(r, 0.6, 2.5)
+		_spawn(_streak, g + Vector3(0, r * 0.3, 0), v, rng.randf_range(0.3, 0.55), 0.09, 0.05, Color(1.0, 0.9, 0.55, 1.0), Color(1.0, 0.35, 0.05, 0.0), Vector3.ZERO, 0.035)
+	for i in _count(6):
+		var v: Vector3 = _rand_unit()
+		v = Vector3(v.x, 0, v.z).normalized() * rng.randf_range(2.0, 5.0) + Vector3(0, rng.randf_range(5.0, 9.0), 0)
+		var dirt: Color = Color(0.42, 0.32, 0.2).darkened(rng.randf_range(0.0, 0.3))
+		_spawn(_chunk, g + Vector3(0, 0.2, 0), v, rng.randf_range(0.8, 1.2), rng.randf_range(0.1, 0.2) * clampf(r, 0.8, 2.0), 0.0, dirt, dirt, _rand_unit(), rng.randf_range(6.0, 14.0))
+	if _quality >= 2:
+		_boom_light.position = g + Vector3(0, r * 0.8, 0)
+		_boom_light.light_energy = 6.0
+		_boom_light.omni_range = r * 3.5
+		_boom_light.visible = true
+	view.shake(clampf(r * 0.12, 0.15, 0.6))
+
+
+# =====================================================================
+# 파티클
+# =====================================================================
+
+func _spawn(l: Layer, p: Vector3, v: Vector3, life: float, s0: float, s1: float, c0: Color, c1: Color, ax: Vector3 = Vector3.ZERO, sp: float = 0.0) -> void:
+	if l.n >= l.cap:
+		return
+	var i: int = l.n
+	l.n += 1
+	l.pos[i] = p
+	l.vel[i] = v
+	l.axis[i] = ax
+	l.life[i] = life
+	l.max_life[i] = life
+	l.size0[i] = s0
+	l.size1[i] = s1
+	l.spin[i] = sp
+	l.emit[i] = maxf(0.0, sp) if l == _puff else 0.0
+	l.col0[i] = c0
+	l.col1[i] = c1
+
+
+func _remove(l: Layer, i: int) -> void:
+	var j: int = l.n - 1
+	if i != j:
+		l.pos[i] = l.pos[j]
+		l.vel[i] = l.vel[j]
+		l.axis[i] = l.axis[j]
+		l.life[i] = l.life[j]
+		l.max_life[i] = l.max_life[j]
+		l.size0[i] = l.size0[j]
+		l.size1[i] = l.size1[j]
+		l.spin[i] = l.spin[j]
+		l.emit[i] = l.emit[j]
+		l.col0[i] = l.col0[j]
+		l.col1[i] = l.col1[j]
+	l.n = j
+
+
+## dt: 시뮬레이션 배속을 반영한 시간 (카드 선택 중에는 0이라 이펙트가 멈춤)
+func update(dt: float) -> void:
+	_cam_basis = view.camera.global_transform.basis
+	_smoke_cd -= dt
+	_casing_cd -= dt
+	for l in [_dot, _star, _streak, _floor_flash, _scorch, _puff, _chunk, _casing]:
+		_update_layer(l, dt)
+	var lights_on: bool = _quality >= 2
+	for li in [_muzzle_light, _boom_light]:
+		var ol: OmniLight3D = li
+		if ol.visible:
+			ol.light_energy *= exp(-dt * (40.0 if ol == _muzzle_light else 12.0))
+			if ol.light_energy < 0.05 or not lights_on:
+				ol.visible = false
+	_update_bullets()
+
+
+func _update_layer(l: Layer, dt: float) -> void:
+	var i: int = 0
+	var damp: float = exp(-l.drag * dt)
+	while i < l.n:
+		var lf: float = l.life[i] - dt
+		if lf <= 0.0:
+			_remove(l, i)
+			continue
+		l.life[i] = lf
+		var v: Vector3 = l.vel[i]
+		var p: Vector3 = l.pos[i]
+		v.y -= l.gravity * dt
+		v *= damp
+		p += v * dt
+		if l.bounce and p.y < 0.05:
+			p.y = 0.05
+			if v.y < 0.0:
+				v.y = -v.y * 0.35
+				v.x *= 0.55
+				v.z *= 0.55
+				l.spin[i] *= 0.6
+		l.pos[i] = p
+		l.vel[i] = v
+		i += 1
+	for k in l.n:
+		var t: float = 1.0 - l.life[k] / l.max_life[k]
+		var s: float = lerpf(l.size0[k], l.size1[k], pow(t, l.size_exp))
+		var c: Color = l.col0[k].lerp(l.col1[k], pow(t, l.col_exp))
+		l.mm.set_instance_transform(k, _xform(l, k, s, t))
+		l.mm.set_instance_color(k, c)
+		if l.mm.use_custom_data:
+			l.mm.set_instance_custom_data(k, Color(l.emit[k] * (1.0 - t), 0, 0, 0))
+	l.mm.visible_instance_count = l.n
+
+
+func _xform(l: Layer, k: int, s: float, _t: float) -> Transform3D:
+	var p: Vector3 = l.pos[k]
+	match l.orient:
+		Orient.BILLBOARD:
+			return Transform3D(_billboard(s), p)
+		Orient.STREAK:
+			var d: Vector3 = l.axis[k]
+			if d == Vector3.ZERO:
+				d = l.vel[k] * l.spin[k]
+				if d.length_squared() < 0.0001:
+					d = Vector3(0.01, 0, 0)
+			return _streak_xform(p, d, s)
+		Orient.GROUND:
+			return Transform3D(Basis(Vector3.UP, l.axis[k].x).scaled(Vector3.ONE * s), p)
+		_:
+			var age: float = l.max_life[k] - l.life[k]
+			var ax: Vector3 = l.axis[k]
+			if ax == Vector3.ZERO:
+				ax = Vector3.UP
+			var b: Basis = Basis(ax.normalized(), l.spin[k] * age)
+			return Transform3D(b.scaled(Vector3(s, s * 0.8, s * 0.9)), p)
+
+
+func _billboard(s: float) -> Basis:
+	return Basis(_cam_basis.x * s, _cam_basis.y * s, _cam_basis.z * s)
+
+
+## 머리가 p 에 오고 꼬리가 d 반대쪽으로 뻗는, 카메라를 향한 길쭉한 판
+func _streak_xform(head: Vector3, d: Vector3, width: float) -> Transform3D:
+	var view_z: Vector3 = _cam_basis.z
+	var across: Vector3 = view_z.cross(d)
+	if across.length_squared() < 0.000001:
+		across = _cam_basis.x
+	across = across.normalized() * width
+	var normal: Vector3 = d.cross(across).normalized()
+	return Transform3D(Basis(d, across, normal), head - d * 0.5)
+
+
+## 탄: 대포에서 나온 탄환마다 발광 머리와 꼬리를 그립니다 (박격포 포탄은 RunView3D 가 그림)
+func _update_bullets() -> void:
+	var n: int = mini(run.bullets.size(), RunView3D.MAX_BULLETS)
+	var tint: Color = BULLET_COL
+	var head_c: Color = BULLET_HEAD
+	if run.evolution != "" or run.chassis.id != "basic":
+		tint = run.cannon_color().lerp(Color.WHITE, 0.25)
+		head_c = tint.lerp(Color.WHITE, 0.6)
+	var mdist: float = view.muzzle_dist()
+	var muzzle_y: float = view.muzzle_world(Vector3.RIGHT).y
+	for i in n:
+		var b: CannonRun.Bullet = run.bullets[i]
+		var from_c: Vector2 = b.pos - CannonRun.CANNON_POS
+		var dist_m: float = from_c.length() * PX
+		# 포구 높이에서 나와 탄도 높이로 내려앉음
+		var y: float = lerpf(muzzle_y, BULLET_Y, clampf((dist_m - mdist) / 5.0, 0.0, 1.0))
+		var p: Vector3 = view.to_world(b.pos, y)
+		var vel: Vector3 = Vector3(b.vel.x, 0.0, b.vel.y) * PX
+		var spd: float = vel.length()
+		var dir: Vector3 = vel / spd if spd > 0.001 else Vector3.RIGHT
+		var w: float
+		var c: Color
+		var hc: Color
+		var trail: float
+		if not b.primary:
+			w = 0.16
+			c = SPLINTER_COL
+			hc = SPLINTER_COL.lerp(Color.WHITE, 0.5)
+			trail = spd * 0.03
+		else:
+			w = (0.34 if b.crit else 0.24) * clampf(b.radius / 4.0, 0.7, 1.8)
+			c = CRIT_COL if b.crit else tint
+			hc = Color(1.0, 0.8, 0.6) if b.crit else head_c
+			trail = minf(spd * 0.05, maxf(0.0, dist_m - mdist * 0.6))
+		trail = maxf(trail, w)
+		_trail_mm.set_instance_transform(i, _streak_xform(p, dir * trail, w))
+		_trail_mm.set_instance_color(i, Color(c.r, c.g, c.b, 0.95))
+		_head_mm.set_instance_transform(i, Transform3D(_billboard(w * 2.6), p))
+		_head_mm.set_instance_color(i, Color(hc.r, hc.g, hc.b, 1.0))
+	_trail_mm.visible_instance_count = n
+	_head_mm.visible_instance_count = n

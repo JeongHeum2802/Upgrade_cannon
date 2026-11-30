@@ -48,6 +48,13 @@ var _turret: Node3D
 var _body_mat: ShaderMaterial
 var _overlay: Control
 var _time: float = 0.0
+var _vfx: RunVfx3D
+var _env: Environment
+var _barrel: MeshInstance3D
+var _barrel_rest: Vector3 = Vector3.ZERO
+var _recoil: float = 0.0 ## 포신 반동 (1 → 0)
+var _shake: float = 0.0 ## 화면 흔들림 세기 (0 ~ 1)
+var _base_h_offset: float = 0.0
 
 # 카메라 조작 상태: 우클릭 드래그 회전, 휠 줌, C 초기화
 var cam_target: Vector3 = Vector3.ZERO
@@ -134,6 +141,15 @@ func _ready() -> void:
 	_overlay.draw.connect(_draw_overlay)
 	layer.add_child(_overlay)
 
+	# 전투 연출 이펙트 (보기 전용, RunVfx3D)
+	_vfx = RunVfx3D.new()
+	_vfx.view = self
+	_vfx.run = run
+	add_child(_vfx)
+	run.vfx.connect(_vfx.on_event)
+	_apply_glow()
+	Settings.changed.connect(_apply_glow)
+
 
 # =====================================================================
 # 구성
@@ -162,6 +178,13 @@ func _build_environment() -> void:
 	env.fog_light_color = reg.get("fog", Color(0.74, 0.84, 0.94))
 	env.fog_density = 0.001
 	env.fog_sky_affect = 0.0
+	# 빛 번짐(glow): 1보다 밝은 것(이펙트, 발광 부품)만 번지게. 그래픽 품질 "보통" 이상에서 켭니다 (_apply_glow).
+	env.glow_hdr_threshold = 1.0
+	env.glow_intensity = 0.7
+	env.glow_strength = 1.0
+	env.glow_bloom = 0.0
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+	_env = env
 	var we: WorldEnvironment = WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -208,6 +231,7 @@ func _apply_camera() -> void:
 	# 대포를 화면 가운데(오른쪽 패널 제외)에 두는 옆 밀기 값도 거리에 비례시켜야
 	# 줌을 해도 대포가 같은 화면 위치에 머뭅니다 (고정값이면 줌할 때 대포가 옆으로 흘러감)
 	camera.h_offset = run.cfg.camera_h_offset * cam_dist / run.cfg.camera_distance
+	_base_h_offset = camera.h_offset
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -341,6 +365,8 @@ func _build_cannon() -> void:
 		barrel.scale = Vector3(blen, rad, rad)
 	barrel.mesh = barrel_mesh
 	_turret.add_child(barrel)
+	_barrel = barrel
+	_barrel_rest = barrel.position
 
 
 ## 초원 소품: 나무·바위는 생성 거리 바깥, 풀·꽃은 전장 전체, 먼 산과 성은 배경.
@@ -493,6 +519,50 @@ func _unshaded_vertex_mat() -> StandardMaterial3D:
 
 
 # =====================================================================
+# 타격감: 포신 반동, 화면 흔들림, 빛 번짐 (RunVfx3D 가 부름)
+# =====================================================================
+
+## 포구 끝까지의 거리 (m, 대포 중심에서 수평으로)
+func muzzle_dist() -> float:
+	var blen: float = run.chassis.barrel_length
+	return (TURRET_MODEL_R * 0.6 + blen * 0.9) * CANNON_VIS
+
+
+## 포구 끝의 3D 위치. dir 은 수평 단위 벡터 (시뮬레이션 x → 3D x, y → 3D z)
+func muzzle_world(dir: Vector3) -> Vector3:
+	return dir * muzzle_dist() + Vector3(0.0, _turret.position.y + 0.1 * CANNON_VIS, 0.0)
+
+
+func recoil(amount: float) -> void:
+	_recoil = maxf(_recoil, amount)
+
+
+func shake(amount: float) -> void:
+	_shake = minf(1.0, _shake + amount)
+
+
+func _apply_glow() -> void:
+	if _env != null:
+		_env.glow_enabled = Settings.quality >= 1
+
+
+func _update_feedback(delta: float, fx_dt: float) -> void:
+	# 포신 반동: 뒤로 확 밀렸다가 빠르게 돌아옴
+	_recoil *= exp(-fx_dt * 16.0)
+	if _barrel != null:
+		_barrel.position = _barrel_rest - Vector3(run.chassis.barrel_length * 0.22 * _recoil, 0.0, 0.0)
+	# 화면 흔들림: 세기의 제곱만큼 (작은 폭발은 살짝, 큰 폭발은 확실히). 거리에 비례해 화면상 크기를 맞춤
+	_shake = maxf(0.0, _shake - delta * 1.8)
+	var amp: float = _shake * _shake * 0.9 * cam_dist / run.cfg.camera_distance
+	if amp > 0.0001:
+		camera.h_offset = _base_h_offset + amp * sin(_time * 71.0) * cos(_time * 23.0)
+		camera.v_offset = amp * sin(_time * 59.0 + 1.7) * cos(_time * 31.0)
+	elif camera.v_offset != 0.0:
+		camera.h_offset = _base_h_offset
+		camera.v_offset = 0.0
+
+
+# =====================================================================
 # 좌표
 # =====================================================================
 
@@ -520,6 +590,12 @@ func _process(delta: float) -> void:
 	if run == null:
 		return
 	_time += delta
+	# 이펙트 시간은 시뮬레이션과 같이 흐릅니다 (배속 반영, 카드 고르는 중에는 멈춤)
+	var fx_dt: float = delta * CannonRun.SPEEDS[run.speed_index]
+	if not run.current_offer.is_empty() or run.phase == CannonRun.Phase.ENDED:
+		fx_dt = 0.0
+	_update_feedback(delta, fx_dt)
+	_vfx.update(fx_dt)
 	_update_cannon()
 	_update_monsters()
 	_update_bullets()
@@ -599,13 +675,9 @@ func _update_monsters() -> void:
 	_elite_mm.visible_instance_count = ne
 
 
+## 탄환은 RunVfx3D 가 발광 머리와 꼬리로 그립니다. 여기서는 포물선 포탄만 그립니다.
 func _update_bullets() -> void:
-	var n: int = mini(run.bullets.size(), MAX_BULLETS)
-	for i in n:
-		var b: CannonRun.Bullet = run.bullets[i]
-		var r: float = b.radius * PX * 1.4
-		_bullet_mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * r), to_world(b.pos, 0.6)))
-		_bullet_mm.set_instance_color(i, Color(1.0, 0.95, 0.55) if b.primary else Color(0.9, 0.7, 1.0))
+	var n: int = 0
 	# 박격포 포탄과 포화 지대 포탄: 포물선으로 날아감 (여진은 포탄 없이 바닥 원만)
 	for sh in _arc_shells():
 		if n >= MAX_BULLETS:

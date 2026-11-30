@@ -6,6 +6,10 @@ extends Node
 
 signal run_ended(result: Dictionary)
 signal exit_requested
+## 화면 연출용 사건 (RunView3D/RunVfx3D 가 받아 이펙트를 그림). 보기 전용이라 시뮬레이션 결과에는 영향 없음.
+## kind: muzzle, muzzle_heavy, hit, hit_crit, kill, explode / size: 탄·몬스터·폭발 반경(px)
+@warning_ignore("unused_signal")
+signal vfx(kind: StringName, pos: Vector2, dir: Vector2, size: float, color: Color)
 
 enum Phase { WAVE, REST, BOSS, ENDED }
 
@@ -836,6 +840,7 @@ func _update_monsters(dt: float) -> void:
 			if m.explode > 0.0:
 				cannon_hp -= m.explode
 				Audio.play("cannon_hurt")
+				vfx.emit(&"explode", m.pos, Vector2.ZERO, area(40.0), m.color)
 				_add_fx("ring", m.pos, area(40.0), 0.3, Color(1, 0.4, 0.2))
 				m.dead = true # 자폭은 드롭 없음
 			else:
@@ -1016,6 +1021,7 @@ func _update_bullets(dt: float) -> void:
 			if b.splash > 0.0:
 				_explode(at_pos, b.splash, b.damage, b.crit, b.primary)
 			else:
+				vfx.emit(&"hit_crit" if b.crit else &"hit", at_pos, b.vel.normalized(), b.radius, Color.WHITE)
 				_damage(m, b.damage, b.crit, true, true)
 				if b.primary:
 					_apply_on_hit(m, b.damage)
@@ -1032,6 +1038,7 @@ func _update_bullets(dt: float) -> void:
 func _explode(pos: Vector2, radius: float, dmg: float, crit: bool, primary: bool) -> void:
 	_add_fx("ring", pos, radius, 0.25, Color(1.0, 0.6, 0.2))
 	Audio.play("explosion", 1.0, -4.0 if radius < 80.0 else 0.0)
+	vfx.emit(&"explode", pos, Vector2.ZERO, radius, Color.WHITE)
 	for idx in _query(pos, radius):
 		var m: Monster = monsters[idx]
 		if m.dead:
@@ -1101,6 +1108,7 @@ func _kill(m: Monster, proc: bool) -> void:
 	m.dead = true
 	kills += 1
 	EventBus.monster_died.emit(m.kind, m.pos)
+	vfx.emit(&"kill", m.pos, Vector2.ZERO, m.radius, m.color)
 	# 드롭
 	var scrap_mult: float = meta_scrap_mult * (1.0 + 0.15 * trait_count("trait_greed") + 0.05 * trait_count("trait_salvage"))
 	var amount_f: float = m.scrap * scrap_mult
