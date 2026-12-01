@@ -1177,8 +1177,8 @@ func _damage(m: Monster, amount: float, crit: bool, proc: bool, show: bool) -> v
 	var armor: float = m.armor
 	var corrode: int = module_level("mod_corrode")
 	if corrode > 0 and m.corrode_time > 0.0:
-		# 부식탄: 받는 피해 +10% + 단계당 5%p. 장갑 용해 (5단계): 방어력 무시
-		amount *= 1.1 + 0.05 * corrode
+		# 부식탄: 받는 피해 +20% + 단계당 5%p. 장갑 용해 (5단계): 방어력 무시
+		amount *= 1.2 + 0.05 * corrode
 		if corrode >= CardLibrary.MAX_MODULE_LEVEL and armor > 0.0:
 			armor = 0.0
 			corrode_armor_ignored += 1

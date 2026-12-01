@@ -93,7 +93,7 @@ const CARDS: Array[Dictionary] = [
 		"max_bonus": "대폭발: 폭발로 적을 처치하면 그 자리에서 다시 폭발 (최대 3번 연쇄, 갈수록 70%)"},
 
 	{"id": "mod_corrode", "kind": "module", "name": "부식탄", "weight": 3.0, "requires": "", "owner": "", "needs_tags": ["hits"], "tags": ["debuff"],
-		"desc": "명중 시 4초간 부식\n부식된 적이 받는 피해 +10%\n(+ 단계당 5%p)",
+		"desc": "명중 시 4초간 부식\n부식된 적이 받는 피해 +20%\n(+ 단계당 5%p)",
 		"max_bonus": "장갑 용해: 부식된 적의 방어력을 무시함"},
 	{"id": "mod_drone", "kind": "module", "name": "궤도 드론", "weight": 3.0, "requires": "", "owner": "", "tags": ["projectile"],
 		"desc": "드론이 1.5초마다 가까운 적에게\n미사일 (공격력 ×0.8\n+ 단계당 ×0.3)",
