@@ -28,6 +28,7 @@ func fire(target: CannonRun.Monster, rng_px: float) -> void:
 		b.radius = radius
 		b.pierce = int(param("pierce", 0))
 		b.knockback = float(param("knockback", 0.0))
+		b.burst = run.burst_rounds_time > 0.0 # 작렬탄 (기본 대포 전용 스킬)
 		run.bullets.append(b)
 	var heavy: bool = splash > 0.0 or pellets > 1 or radius >= 8.0
 	run.vfx.emit(&"muzzle_heavy" if heavy else &"muzzle", muzzle, dir, radius, Color.WHITE)

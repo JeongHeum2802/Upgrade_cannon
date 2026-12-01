@@ -712,6 +712,8 @@ func _update_monsters() -> void:
 			tint.a = 1.0
 		elif m.burn_time > 0.0:
 			tint = Color(1.0, 0.6, 0.35, 0.15)
+		elif m.corrode_time > 0.0:
+			tint = Color(0.7, 1.0, 0.45, 0.12) # 부식: 산성 연두
 		elif m.slow_time > 0.0:
 			tint = Color(0.65, 0.85, 1.0, 0.1)
 		mm.set_instance_custom_data(idx, tint)
@@ -828,9 +830,27 @@ func _update_ground_marks() -> void:
 	if run.shell_zone_time > 0.0:
 		_ring(run.shell_zone_pos, run.area(CannonRun.SHELL_ZONE_RADIUS), 0.06 * run.cfg.area_mult, Color(1, 0.3, 0.2, 0.8), 48)
 	for z in run.zone_shells:
-		_ring(z["to"], run.area(CannonRun.SHELL_ZONE_SPLASH), 0.03 * run.cfg.area_mult, Color(1, 0.3, 0.2, 0.4), 20)
+		_ring(z["to"], run.area(float(z.get("r", CannonRun.SHELL_ZONE_SPLASH))), 0.03 * run.cfg.area_mult, Color(1, 0.3, 0.2, 0.4), 20)
+	# 미끼 신호기: 미끼 자리와 끌어들이는 반경
+	if run.decoy_time > 0.0:
+		_ring(run.decoy_pos, 14.0, 0.08 * run.cfg.area_mult, Color(1, 0.9, 0.3, 0.95), 16)
+		_ring(run.decoy_pos, run.area(CannonRun.DECOY_RADIUS), 0.03 * run.cfg.area_mult, Color(1, 0.9, 0.3, 0.35), 48)
+	# 중력탄: 끌어모으는 반경이 점점 좁아짐
+	if run.gravity_time > 0.0:
+		var gk: float = run.gravity_time / CannonRun.GRAVITY_TIME
+		_ring(run.gravity_pos, run.area(CannonRun.GRAVITY_RADIUS), 0.05 * run.cfg.area_mult, Color(0.7, 0.4, 1.0, 0.8), 40)
+		_ring(run.gravity_pos, run.area(CannonRun.GRAVITY_RADIUS) * gk, 0.04 * run.cfg.area_mult, Color(0.7, 0.4, 1.0, 0.5), 40)
+	# 광선 회전: 사거리 끝까지 도는 광선
+	if run.sweep_time > 0.0:
+		var sw_end: Vector2 = CannonRun.CANNON_POS + Vector2.from_angle(run.sweep_angle) * run.get_stat("range")
+		var sc: Color = run.cannon_color().lightened(0.3)
+		_line(CannonRun.CANNON_POS, sw_end, 0.4 * run.cfg.area_mult, Color(sc.r, sc.g, sc.b, 0.4), 0.55)
+		_line(CannonRun.CANNON_POS, sw_end, 0.1 * run.cfg.area_mult, Color(1, 1, 1, 0.9), 0.56)
+	# 궤도 드론
+	for dp in run.drone_positions():
+		_ring(dp, 9.0, 0.06 * run.cfg.area_mult, Color(0.6, 0.9, 1.0, 0.95), 12)
 	if run.aiming_skill >= 0:
-		var aim_r: float = CannonRun.SHELL_ZONE_RADIUS if run.skills[run.aiming_skill] == "shell_zone" else 90.0
+		var aim_r: float = float(CannonRun.AIM_SKILLS.get(run.skills[run.aiming_skill], 90.0))
 		_ring(mouse_sim_pos(), run.area(aim_r), 0.05 * run.cfg.area_mult, Color(1, 1, 1, 0.7), 40)
 	_im.surface_end()
 

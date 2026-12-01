@@ -782,6 +782,9 @@ func _update_skills() -> void:
 		elif s == "overdrive" and run.overheat_time > 0.0:
 			st.text = "과열"
 			st.add_theme_color_override("font_color", UiTheme.RED)
+		elif run.skill_active_time(s) > 0.0:
+			st.text = "발동 %d" % int(ceil(run.skill_active_time(s)))
+			st.add_theme_color_override("font_color", UiTheme.GOLD)
 	shop_button.visible = run.phase == CannonRun.Phase.REST
 	shop_button.text = "모듈 상점: 모듈 카드 뽑기   %d" % run.cfg.module_shop_core_cost
 	shop_button.disabled = run.cores < run.cfg.module_shop_core_cost

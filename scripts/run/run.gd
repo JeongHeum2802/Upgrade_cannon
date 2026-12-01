@@ -52,6 +52,7 @@ class Monster:
 	var slow_amount: float = 0.0
 	var frost_hits: int = 0 ## 냉각 코일 5단계: 둔화 중 추가 명중 수
 	var frozen_time: float = 0.0 ## 빙결로 멈춘 남은 시간
+	var corrode_time: float = 0.0 ## 부식탄: 남은 부식 시간 (받는 피해 증가)
 	var summon_timer: float = 6.0
 	var split_done: bool = false
 	var flash: float = 0.0
@@ -71,6 +72,7 @@ class Bullet:
 	var hits: Array = [] ## 이미 맞힌 적 (관통 중 같은 적을 두 번 맞히지 않게)
 	var split_gen: int = 0 ## 분열탄 파편 세대 (0 = 대포 탄, 1 = 파편, 2 = 연쇄 분열 파편)
 	var knockback: float = 0.0 ## 맞힌 적을 탄 진행 방향으로 밀어내는 거리(px, 중포탄). 보스는 밀리지 않음
+	var burst: bool = false ## 작렬탄 (기본 대포 전용 스킬) 중에 쏜 탄: 명중하면 작은 폭발
 
 
 class Pickup:
@@ -151,6 +153,30 @@ var shell_zone_pos: Vector2 = Vector2.ZERO
 var shell_zone_accum: float = 0.0
 var zone_shells: Array[Dictionary] = [] ## 포화 지대가 떨어뜨리는 포탄 {to, t, max_t}
 var aftershock_triple_count: int = 0 ## 여진 5단계(삼중 충격) 발동 수 (모듈 시험용)
+# 공용 스킬
+var repair_guard_time: float = 0.0 ## 긴급 수리: 받는 피해 -50% 남은 시간
+var decoy_time: float = 0.0 ## 미끼 신호기 남은 시간
+var decoy_pos: Vector2 = Vector2.ZERO
+var salvage_rush_time: float = 0.0 ## 고철 수확: 처치 고철 2배 남은 시간
+# 기본 대포 전용 스킬
+var burst_rounds_time: float = 0.0 ## 작렬탄 남은 시간
+var bullet_storm_time: float = 0.0 ## 탄막 회전 남은 시간
+var bullet_storm_accum: float = 0.0
+var bullet_storm_angle: float = 0.0
+# 레이저 전용 스킬
+var ramp_lock_time: float = 0.0 ## 공명 유지: 증폭 최대 고정 남은 시간
+var sweep_time: float = 0.0 ## 광선 회전 남은 시간
+var sweep_angle: float = 0.0 ## 광선 회전의 지금 각도 (화면 표시용)
+# 박격포 전용 스킬
+var gravity_time: float = 0.0 ## 중력탄: 끌어모으는 남은 시간 (끝나면 폭발)
+var gravity_pos: Vector2 = Vector2.ZERO
+var lock_on_time: float = 0.0 ## 표적 추적 남은 시간
+# 공용 모듈 타이머와 시험용 카운터
+var drone_timer: float = 0.0
+var static_timer: float = 0.0
+var drone_wing_shots: int = 0 ## 궤도 드론 5단계(편대 비행) 두 번째 드론 발사 수 (모듈 시험용)
+var static_high_pulses: int = 0 ## 방전 방벽 5단계(고압 방전) 방전 수 (모듈 시험용)
+var corrode_armor_ignored: int = 0 ## 부식탄 5단계(장갑 용해)로 방어력을 무시한 피해 수 (모듈 시험용)
 var overheat_time: float = 0.0
 var aiming_skill: int = -1
 var pending_barrages: Array[Dictionary] = []
@@ -842,6 +868,8 @@ func _update_monsters(dt: float) -> void:
 				continue
 		if m.slow_time > 0.0:
 			m.slow_time -= dt
+		if m.corrode_time > 0.0:
+			m.corrode_time -= dt
 		if m.frozen_time > 0.0:
 			m.frozen_time -= dt
 			continue # 빙결 (냉각 코일 5단계): 움직이지도 대포를 공격하지도 못함
@@ -854,6 +882,15 @@ func _update_monsters(dt: float) -> void:
 				var n_sum: int = int(round(3.0 * maxf(1.0, horde_mult() * 0.5)))
 				for i in n_sum:
 					_spawn_monster("beetle", false, m.pos + Vector2.from_angle(rng.randf() * TAU) * (m.radius + 20.0))
+		# 미끼 신호기: 미끼 반경 안의 일반 적은 대포 대신 미끼로 가서 머묾 (공격하지 않음)
+		if _lured(m):
+			var to_d: Vector2 = decoy_pos - m.pos
+			var dd: float = to_d.length()
+			var stop: float = m.radius + 12.0
+			if dd > stop:
+				var spd_d: float = m.speed * (1.0 - (m.slow_amount if m.slow_time > 0.0 else 0.0))
+				m.pos += to_d / dd * minf(spd_d * dt, dd - stop)
+			continue
 		var to_c: Vector2 = CANNON_POS - m.pos
 		var dist: float = to_c.length()
 		var reach: float = CANNON_RADIUS + m.radius
@@ -864,13 +901,28 @@ func _update_monsters(dt: float) -> void:
 			m.pos += to_c / dist * minf(spd * dt, dist - reach)
 		else:
 			if m.explode > 0.0:
-				cannon_hp -= m.explode
+				_hurt_cannon(m.explode)
 				Audio.play("cannon_hurt")
 				vfx.emit(&"explode", m.pos, Vector2.ZERO, area(40.0), m.color)
 				_add_fx("ring", m.pos, area(40.0), 0.3, Color(1, 0.4, 0.2))
 				m.dead = true # 자폭은 드롭 없음
 			else:
-				cannon_hp -= m.dps * dt
+				_hurt_cannon(m.dps * dt)
+
+
+## 대포가 받는 피해 (긴급 수리 중에는 절반)
+func _hurt_cannon(amount: float) -> void:
+	cannon_hp -= amount * (0.5 if repair_guard_time > 0.0 else 1.0)
+
+
+## 미끼 신호기에 끌려가는 적인지 (보스 제외)
+func _lured(m: Monster) -> bool:
+	return decoy_time > 0.0 and m.boss == "" and m.pos.distance_to(decoy_pos) <= area(DECOY_RADIUS)
+
+
+## 적이 지금 걸어가는 곳 (예측 조준용): 보통은 대포, 미끼에 끌리면 미끼
+func move_goal(m: Monster) -> Vector2:
+	return decoy_pos if _lured(m) else CANNON_POS
 
 
 func _build_grid() -> void:
@@ -999,7 +1051,7 @@ func _roll_damage() -> Array:
 
 
 ## 선분 위의 모든 적에게 피해 (beam 무기, 관통 레이저)
-func _line_damage(from: Vector2, to: Vector2, dmg: float, crit: bool, show: bool, on_hit: bool) -> void:
+func _line_damage(from: Vector2, to: Vector2, dmg: float, crit: bool, show: bool, on_hit: bool, width: float = -1.0) -> void:
 	var mid: Vector2 = (from + to) * 0.5
 	for idx in _query(mid, from.distance_to(to) * 0.5 + 10.0):
 		var m: Monster = monsters[idx]
@@ -1008,6 +1060,8 @@ func _line_damage(from: Vector2, to: Vector2, dmg: float, crit: bool, show: bool
 		var closest: Vector2 = Geometry2D.get_closest_point_to_segment(m.pos, from, to)
 		# 광선 확장 중에는 굵어진 광선만큼 옆의 적도 맞음
 		var half_w: float = area(22.0) if beam_expand_time > 0.0 else 6.0
+		if width > 0.0:
+			half_w = width
 		if closest.distance_to(m.pos) <= m.radius + half_w:
 			_damage(m, dmg, crit, true, show)
 			if on_hit:
@@ -1051,6 +1105,8 @@ func _update_bullets(dt: float) -> void:
 				_damage(m, b.damage, b.crit, true, true)
 				if b.primary:
 					_apply_on_hit(m, b.damage)
+				if b.burst:
+					_explode(at_pos, area(40.0), b.damage * 0.6, false, false)
 				if b.knockback > 0.0 and not m.dead and m.boss == "":
 					m.pos += b.vel.normalized() * b.knockback
 				if b.pierce > 0:
@@ -1078,6 +1134,8 @@ func _explode(pos: Vector2, radius: float, dmg: float, crit: bool, primary: bool
 
 
 func _apply_on_hit(m: Monster, dmg: float) -> void:
+	if module_level("mod_corrode") > 0 and not m.dead:
+		m.corrode_time = 4.0
 	var fire: int = module_level("mod_fire")
 	if fire > 0 and not m.dead:
 		m.burn_time = 3.0
@@ -1116,7 +1174,15 @@ func _apply_on_hit(m: Monster, dmg: float) -> void:
 func _damage(m: Monster, amount: float, crit: bool, proc: bool, show: bool) -> void:
 	if m.dead or amount <= 0.0:
 		return
-	var dealt: float = maxf(amount - m.armor, amount * 0.2)
+	var armor: float = m.armor
+	var corrode: int = module_level("mod_corrode")
+	if corrode > 0 and m.corrode_time > 0.0:
+		# 부식탄: 받는 피해 +10% + 단계당 5%p. 장갑 용해 (5단계): 방어력 무시
+		amount *= 1.1 + 0.05 * corrode
+		if corrode >= CardLibrary.MAX_MODULE_LEVEL and armor > 0.0:
+			armor = 0.0
+			corrode_armor_ignored += 1
+	var dealt: float = maxf(amount - armor, amount * 0.2)
 	m.hp -= dealt
 	m.flash = 0.06
 	damage_bucket += dealt
@@ -1139,7 +1205,7 @@ func _kill(m: Monster, proc: bool) -> void:
 	vfx.emit(&"kill", m.pos, Vector2.ZERO, m.radius, m.color)
 	# 드롭
 	var scrap_mult: float = meta_scrap_mult * (1.0 + 0.15 * trait_count("trait_greed") + 0.05 * trait_count("trait_salvage"))
-	var amount_f: float = m.scrap * scrap_mult
+	var amount_f: float = m.scrap * scrap_mult * (2.0 if salvage_rush_time > 0.0 else 1.0) # 고철 수확 (공용 스킬)
 	var amount: int = int(amount_f)
 	if rng.randf() < amount_f - amount:
 		amount += 1
@@ -1252,7 +1318,18 @@ func _update_skills(dt: float) -> void:
 		skill_cd[k] = maxf(0.0, float(skill_cd[k]) - dt)
 	prism_burst_time = maxf(0.0, prism_burst_time - dt)
 	beam_expand_time = maxf(0.0, beam_expand_time - dt)
+	repair_guard_time = maxf(0.0, repair_guard_time - dt)
+	decoy_time = maxf(0.0, decoy_time - dt)
+	salvage_rush_time = maxf(0.0, salvage_rush_time - dt)
+	burst_rounds_time = maxf(0.0, burst_rounds_time - dt)
+	ramp_lock_time = maxf(0.0, ramp_lock_time - dt)
+	lock_on_time = maxf(0.0, lock_on_time - dt)
 	_update_shell_zone(dt)
+	_update_bullet_storm(dt)
+	_update_sweep(dt)
+	_update_gravity(dt)
+	_update_drones(dt)
+	_update_static(dt)
 	if overdrive_time > 0.0:
 		overdrive_time -= dt
 		if overdrive_time <= 0.0:
@@ -1261,8 +1338,29 @@ func _update_skills(dt: float) -> void:
 		overheat_time -= dt
 
 
+## 마우스 위치에 쓰는 스킬과 조준 원 반경 (area() 전)
+const AIM_SKILLS: Dictionary = {
+	"barrage": 90.0, "shell_zone": 120.0, "decoy": 250.0, "snipe": 20.0, "gravity_shell": 160.0,
+}
+
+
 func skill_needs_aim(idx: int) -> bool:
-	return idx < skills.size() and (skills[idx] == "barrage" or skills[idx] == "shell_zone")
+	return idx < skills.size() and AIM_SKILLS.has(skills[idx])
+
+
+## 지속 스킬의 남은 시간 (HUD "발동" 표시용). 지속 효과가 없으면 0
+func skill_active_time(s: String) -> float:
+	match s:
+		"repair": return repair_guard_time
+		"decoy": return decoy_time
+		"salvage_rush": return salvage_rush_time
+		"burst_rounds": return burst_rounds_time
+		"bullet_storm": return bullet_storm_time
+		"ramp_lock": return ramp_lock_time
+		"sweep": return sweep_time
+		"gravity_shell": return gravity_time
+		"lock_on": return lock_on_time
+	return 0.0
 
 
 func cast_skill(idx: int, at: Vector2) -> void:
@@ -1300,6 +1398,71 @@ func cast_skill(idx: int, at: Vector2) -> void:
 			shell_zone_pos = at
 			shell_zone_accum = 0.0
 			Audio.play("barrage_call", 0.8)
+		"repair":
+			var max_hp: float = get_stat("max_hp")
+			cannon_hp = minf(max_hp, cannon_hp + max_hp * 0.25)
+			repair_guard_time = 6.0
+			_add_fx("ring", CANNON_POS, CANNON_RADIUS * 1.6, 0.5, Color(0.5, 1.0, 0.6))
+			_add_float(CANNON_POS + Vector2(0, -90), "수리 +25%", Color(0.5, 1.0, 0.6))
+			Audio.play("overdrive", 0.7)
+		"decoy":
+			decoy_time = 7.0
+			decoy_pos = at
+			_add_fx("ring", at, area(DECOY_RADIUS), 0.5, Color(1.0, 0.9, 0.3))
+			Audio.play("barrage_call", 1.3)
+		"salvage_rush":
+			salvage_rush_time = 12.0
+			_add_float(CANNON_POS + Vector2(0, -90), "고철 2배", Color(1.0, 0.85, 0.3))
+			Audio.play("pickup_core")
+		"burst_rounds":
+			burst_rounds_time = 8.0
+			Audio.play("overdrive", 1.1)
+		"bullet_storm":
+			bullet_storm_time = BULLET_STORM_TIME
+			bullet_storm_accum = 0.0
+			bullet_storm_angle = aim_angle
+			Audio.play("overdrive", 1.2)
+		"snipe":
+			var dir: Vector2 = (at - CANNON_POS).normalized() if at.distance_to(CANNON_POS) > 1.0 else Vector2.from_angle(aim_angle)
+			aim_angle = dir.angle()
+			var end: Vector2 = CANNON_POS + dir * get_stat("range") * 2.0
+			var roll: Array = _roll_damage()
+			_add_fx("beam", CANNON_POS, 0.0, 0.35, Color(1.0, 0.9, 0.6), end)
+			vfx.emit(&"muzzle_heavy", CANNON_POS + dir * 2.0, dir, 9.0, Color.WHITE)
+			Audio.play("railgun")
+			_line_damage(CANNON_POS, end, float(roll[0]) * 12.0, bool(roll[1]), true, true, 12.0)
+		"ramp_lock":
+			ramp_lock_time = 8.0
+			Audio.play("overdrive", 0.9)
+		"sweep":
+			sweep_time = SWEEP_TIME
+			sweep_angle = aim_angle
+			Audio.play("overdrive", 1.4)
+		"discharge":
+			var wl: WeaponLaser = weapon as WeaponLaser
+			if wl == null or wl.primary == null or wl.primary.dead:
+				return # 조사 중인 적이 없으면 쓰지 않음 (재사용 대기 없음)
+			var roll_d: Array = _roll_damage()
+			_explode(wl.primary.pos, area(100.0), float(roll_d[0]) * 6.0 * wl.amplification(), bool(roll_d[1]), false)
+			wl.ramp_t = 0.0
+		"gravity_shell":
+			gravity_time = GRAVITY_TIME
+			gravity_pos = at
+			Audio.play("barrage_call", 0.6)
+		"creeping":
+			# 대포 둘레에서 바깥으로 3겹 고리 (0.4초 간격)
+			var rings: Array = [[110.0, 8], [190.0, 12], [270.0, 16]]
+			for k in rings.size():
+				var n: int = int(rings[k][1])
+				var off_a: float = rng.randf() * TAU
+				for j in n:
+					var p: Vector2 = CANNON_POS + Vector2.from_angle(off_a + TAU * j / float(n)) * area(float(rings[k][0]))
+					var t: float = 0.4 * (k + 1)
+					zone_shells.append({"to": p, "t": t, "max_t": t, "r": 45.0, "mult": 2.0})
+			Audio.play("barrage_call", 0.9)
+		"lock_on":
+			lock_on_time = 10.0
+			Audio.play("overdrive", 0.8)
 	skill_cd[s] = float(CardLibrary.SKILL_INFO[s]["cooldown"])
 
 
@@ -1324,8 +1487,157 @@ func _update_shell_zone(dt: float) -> void:
 		z["t"] = float(z["t"]) - dt
 		if float(z["t"]) <= 0.0:
 			var roll: Array = _roll_damage()
-			_explode(z["to"], area(SHELL_ZONE_SPLASH), float(roll[0]) * SHELL_ZONE_DMG, bool(roll[1]), false)
+			_explode(z["to"], area(float(z.get("r", SHELL_ZONE_SPLASH))), float(roll[0]) * float(z.get("mult", SHELL_ZONE_DMG)), bool(roll[1]), false)
 			zone_shells.remove_at(i)
+
+
+## 미끼 신호기 (공용 스킬): 반경 안 일반 적을 끌어들임
+const DECOY_RADIUS: float = 250.0
+## 탄막 회전 (기본 대포 전용 스킬): 3초간 사방으로 초당 24발 (발당 공격력 ×0.5, 관통 1)
+const BULLET_STORM_TIME: float = 3.0
+const BULLET_STORM_RATE: float = 24.0
+## 광선 회전 (레이저 전용 스킬): 2초간 두 바퀴, 광선이 지날 때마다 공격력 ×3
+const SWEEP_TIME: float = 2.0
+const SWEEP_TURNS: float = 2.0
+## 중력탄 (박격포 전용 스킬): 2.5초간 반경 160 적을 끌어모은 뒤 폭발 (반경 100, 공격력 ×6)
+const GRAVITY_TIME: float = 2.5
+const GRAVITY_RADIUS: float = 160.0
+
+
+func _update_bullet_storm(dt: float) -> void:
+	if bullet_storm_time <= 0.0:
+		return
+	bullet_storm_time = maxf(0.0, bullet_storm_time - dt)
+	bullet_storm_accum += dt
+	var every: float = 1.0 / BULLET_STORM_RATE
+	var spd: float = float(weapon_params.get("bullet_speed", 820.0)) * cfg.bullet_speed_mult
+	while bullet_storm_accum >= every:
+		bullet_storm_accum -= every
+		bullet_storm_angle += TAU / 12.0 + 0.13 # 나선으로 돌며 사방에 뿌림
+		var roll: Array = _roll_damage()
+		var b: Bullet = Bullet.new()
+		b.vel = Vector2.from_angle(bullet_storm_angle) * spd
+		b.pos = CANNON_POS + b.vel.normalized() * 2.0
+		b.damage = float(roll[0]) * 0.5
+		b.crit = bool(roll[1])
+		b.life = (get_stat("range") + 40.0) / spd
+		b.radius = 4.0
+		b.pierce = 1
+		bullets.append(b)
+		aim_angle = bullet_storm_angle
+	Audio.play("fire_light")
+
+
+func _update_sweep(dt: float) -> void:
+	if sweep_time <= 0.0:
+		return
+	var step: float = TAU * SWEEP_TURNS / SWEEP_TIME * minf(dt, sweep_time)
+	var prev: float = sweep_angle
+	sweep_angle += step
+	sweep_time = maxf(0.0, sweep_time - dt)
+	aim_angle = sweep_angle
+	var rng_px: float = get_stat("range")
+	var roll: Array = _roll_damage()
+	for idx in _query(CANNON_POS, rng_px):
+		var m: Monster = monsters[idx]
+		if m.dead or m.pos.distance_to(CANNON_POS) - m.radius > rng_px:
+			continue
+		# 이번 스텝에 광선이 지나간 부채꼴 안에 있으면 한 번 맞음
+		var a: float = wrapf((m.pos - CANNON_POS).angle() - prev, 0.0, TAU)
+		var slack: float = atan2(m.radius, maxf(1.0, m.pos.distance_to(CANNON_POS)))
+		if a <= step + slack and a > 0.0:
+			_damage(m, float(roll[0]) * 3.0, bool(roll[1]), true, true)
+			_apply_on_hit(m, float(roll[0]) * 3.0)
+
+
+func _update_gravity(dt: float) -> void:
+	if gravity_time <= 0.0:
+		return
+	gravity_time = maxf(0.0, gravity_time - dt)
+	var r: float = area(GRAVITY_RADIUS)
+	for idx in _query(gravity_pos, r):
+		var m: Monster = monsters[idx]
+		if m.dead or m.boss != "":
+			continue
+		var d: Vector2 = gravity_pos - m.pos
+		var dl: float = d.length()
+		if dl <= r + m.radius and dl > 1.0:
+			m.pos += d / dl * minf(area(160.0) * dt, dl)
+	if gravity_time <= 0.0:
+		var roll: Array = _roll_damage()
+		_explode(gravity_pos, area(100.0), float(roll[0]) * 6.0, bool(roll[1]), false)
+
+
+## 궤도 드론이 지금 있는 자리 (1대 또는 편대 비행 2대)
+func drone_positions() -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	var lv: int = module_level("mod_drone")
+	if lv <= 0:
+		return out
+	var n: int = 2 if lv >= CardLibrary.MAX_MODULE_LEVEL else 1
+	for i in n:
+		out.append(CANNON_POS + Vector2.from_angle(elapsed * 1.6 + PI * i) * (CANNON_RADIUS + 25.0))
+	return out
+
+
+## 궤도 드론 (공용 모듈): 1.5초마다 드론마다 가까운 적에게 미사일 (공격력 ×0.8 + 단계당 ×0.3)
+func _update_drones(dt: float) -> void:
+	var lv: int = module_level("mod_drone")
+	if lv <= 0:
+		return
+	drone_timer += dt
+	if drone_timer < 1.5:
+		return
+	drone_timer -= 1.5
+	var rng_px: float = get_stat("range")
+	var targets: Array[Monster] = _find_targets(rng_px, 2)
+	if targets.is_empty():
+		return
+	var spd: float = 600.0 * cfg.bullet_speed_mult
+	var pos_list: Array[Vector2] = drone_positions()
+	for i in pos_list.size():
+		var t: Monster = targets[mini(i, targets.size() - 1)]
+		var from: Vector2 = pos_list[i]
+		var b: Bullet = Bullet.new()
+		b.pos = from
+		b.vel = (t.pos - from).normalized() * spd
+		b.damage = get_stat("damage") * (0.8 + 0.3 * lv)
+		b.life = (rng_px + 120.0) / spd
+		b.primary = false
+		b.radius = 5.0
+		bullets.append(b)
+		_add_fx("ring", from, 10.0, 0.2, Color(0.6, 0.9, 1.0))
+		if i == 1:
+			drone_wing_shots += 1
+
+
+## 방전 방벽 (공용 모듈): 1초마다 대포 주변 반경 110 적에게 전격 (공격력 30% + 단계당 15%)
+## 고압 방전 (5단계): 반경 165, 0.7초마다
+func _update_static(dt: float) -> void:
+	var lv: int = module_level("mod_static")
+	if lv <= 0:
+		return
+	var maxed: bool = lv >= CardLibrary.MAX_MODULE_LEVEL
+	var every: float = 0.7 if maxed else 1.0
+	static_timer += dt
+	if static_timer < every:
+		return
+	static_timer -= every
+	var r: float = area(165.0 if maxed else 110.0)
+	var dmg: float = get_stat("damage") * (0.3 + 0.15 * lv)
+	var hit: int = 0
+	for idx in _query(CANNON_POS, r):
+		var m: Monster = monsters[idx]
+		if m.dead or m.pos.distance_to(CANNON_POS) > r + m.radius:
+			continue
+		if hit < 8:
+			_add_fx("bolt", CANNON_POS, 0.0, 0.12, Color(0.6, 0.9, 1.0), m.pos)
+		_damage(m, dmg, false, true, true)
+		hit += 1
+	if hit > 0:
+		_add_fx("ring", CANNON_POS, r, 0.2, Color(0.6, 0.9, 1.0, 0.6))
+		if maxed:
+			static_high_pulses += 1
 
 
 func _update_barrages(dt: float) -> void:

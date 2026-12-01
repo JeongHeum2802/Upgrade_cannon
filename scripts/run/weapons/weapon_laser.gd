@@ -29,6 +29,8 @@ func update(dt: float) -> void:
 	var ramp_time: float = maxf(0.01, float(param("ramp_time", 2.0)))
 	var ramp_max: float = float(param("ramp_max", 2.0)) + 0.25 * run.module_level("mod_lens") # 굴절 렌즈 (레이저 전용 모듈)
 	ramp_t = minf(ramp_t + dt, ramp_time)
+	if run.ramp_lock_time > 0.0:
+		ramp_t = ramp_time # 공명 유지 (레이저 전용 스킬): 증폭 최대 고정, 대상을 바꿔도 유지
 	var amp: float = 1.0 + (ramp_max - 1.0) * ramp_t / ramp_time
 
 	# 대상 목록: 주 대상 + (프리즘) 가까운 추가 대상

@@ -23,26 +23,40 @@ func splash_radius() -> float:
 	return run.area(float(param("splash", 60.0)) * (1.0 + 0.12 * run.trait_count("trait_mortar_charge")))
 
 
-func fire(target: CannonRun.Monster, _rng_px: float) -> void:
+func fire(target: CannonRun.Monster, rng_px: float) -> void:
 	var t: float = shell_time()
+	var dmg_mult: float = 1.0
+	var track: CannonRun.Monster = null
+	# 표적 추적 (박격포 전용 스킬): 사거리 안 체력이 가장 높은 적을 노리고, 떨어질 때까지 따라감. 공격력 +50%
+	if run.lock_on_time > 0.0:
+		for m in run._query(CannonRun.CANNON_POS, rng_px):
+			var o: CannonRun.Monster = run.monsters[m]
+			if o.dead or o.pos.distance_to(CannonRun.CANNON_POS) - o.radius > rng_px:
+				continue
+			if track == null or o.hp > track.hp:
+				track = o
+		if track != null:
+			target = track
+		dmg_mult = 1.5
 	var to: Vector2 = _land_point(target, t)
 	muzzle_toward(to)
 	var roll: Array = run._roll_damage()
-	shells.append({"from": CannonRun.CANNON_POS, "to": to, "t": t, "max_t": t, "dmg": float(roll[0]),
-		"crit": bool(roll[1]), "radius": splash_radius(), "primary": true, "after": 0})
+	shells.append({"from": CannonRun.CANNON_POS, "to": to, "t": t, "max_t": t, "dmg": float(roll[0]) * dmg_mult,
+		"crit": bool(roll[1]), "radius": splash_radius(), "primary": true, "after": 0, "track": track})
 	Audio.play("fire_heavy", 0.8)
 
 
-## 포탄이 떨어지는 순간 적이 있을 자리: 적은 대포를 향해 곧게 걸어옵니다.
+## 포탄이 떨어지는 순간 적이 있을 자리: 적은 대포(미끼 신호기에 끌리면 미끼)를 향해 곧게 걸어옵니다.
 func _land_point(target: CannonRun.Monster, t: float) -> Vector2:
-	var to_c: Vector2 = CannonRun.CANNON_POS - target.pos
+	var goal: Vector2 = run.move_goal(target)
+	var to_c: Vector2 = goal - target.pos
 	var dist: float = to_c.length()
 	if dist < 1.0:
 		return target.pos
 	var spd: float = target.speed * (1.0 - (target.slow_amount if target.slow_time > 0.0 else 0.0))
 	if target.frozen_time > 0.0:
 		spd = 0.0
-	var reach: float = CannonRun.CANNON_RADIUS + target.radius
+	var reach: float = (CannonRun.CANNON_RADIUS if goal == CannonRun.CANNON_POS else 12.0) + target.radius
 	var travel: float = minf(spd * t, maxf(0.0, dist - reach))
 	return target.pos + to_c / dist * travel
 
@@ -51,6 +65,9 @@ func _update_shells(dt: float) -> void:
 	for i in range(shells.size() - 1, -1, -1):
 		var s: Dictionary = shells[i]
 		s["t"] = float(s["t"]) - dt
+		var track: CannonRun.Monster = s.get("track")
+		if track != null and not track.dead and float(s["t"]) > 0.0:
+			s["to"] = _land_point(track, float(s["t"])) # 표적 추적: 떨어질 때까지 따라감
 		if float(s["t"]) > 0.0:
 			continue
 		shells.remove_at(i)
