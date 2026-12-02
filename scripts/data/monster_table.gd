@@ -1,6 +1,6 @@
 class_name MonsterTable
 extends RefCounted
-## 몬스터 정의. 위 4종은 지역 1(초원), 아래 4종은 지역 2(모래 유적) 전용입니다 (weight 0, 지역 표에서만 등장). HP와 드롭은 지역 1, 웨이브 1 기준입니다.
+## 몬스터 정의. 위 4종은 지역 1(초원), 그다음 4종은 지역 2(모래 유적), 마지막 4종은 지역 3(얼어붙은 설원) 전용입니다 (weight 0, 지역 표에서만 등장). HP와 드롭은 지역 1, 웨이브 1 기준입니다.
 ## speed: px/초, dps: 대포에 붙었을 때 초당 피해, cost: 위협 예산 비용, weight: 등장 가중치
 ## elite_hp_mult(선택): 엘리트 체력 배율을 이 종류만 따로 정합니다 (없으면 balance 의 elite_hp_mult)
 
@@ -49,6 +49,28 @@ const DEFS: Dictionary = {
 		"dps": 0.0, "explode": 45.0, "cost": 2.0, "scrap": 2, "first_wave": 8, "weight": 0.0,
 		"color": Color(0.85, 0.45, 0.25),
 	},
+	# ---- 지역 3 얼어붙은 설원 전용 ----
+	"snowling": {
+		"name": "눈덩이", "hp": 22.0, "speed": 38.0, "radius": 10.0, "armor": 0.0,
+		"dps": 5.0, "explode": 0.0, "cost": 1.0, "scrap": 1, "first_wave": 1, "weight": 0.0,
+		"color": Color(0.92, 0.95, 1.0),
+	},
+	"ice_wolf": {
+		"name": "얼음 늑대", "hp": 10.0, "speed": 90.0, "radius": 8.0, "armor": 0.0,
+		"dps": 4.0, "explode": 0.0, "cost": 1.0, "scrap": 1, "first_wave": 2, "weight": 0.0,
+		"color": Color(0.7, 0.82, 0.95),
+	},
+	"mammoth": {
+		"name": "새끼 매머드", "hp": 130.0, "speed": 20.0, "radius": 16.0, "armor": 5.0,
+		"dps": 13.0, "explode": 0.0, "cost": 4.0, "scrap": 4, "first_wave": 3, "weight": 0.0,
+		"color": Color(0.5, 0.34, 0.22),
+		"elite_hp_mult": 3.0,
+	},
+	"frost_wisp": {
+		"name": "서리 정령", "hp": 28.0, "speed": 60.0, "radius": 9.0, "armor": 0.0,
+		"dps": 0.0, "explode": 40.0, "cost": 2.0, "scrap": 2, "first_wave": 8, "weight": 0.0,
+		"color": Color(0.45, 0.85, 1.0),
+	},
 }
 
 const BOSSES: Dictionary = {
@@ -69,6 +91,16 @@ const BOSSES: Dictionary = {
 	"sand_worm": {
 		"name": "모래 군주", "speed": 12.0, "radius": 52.0, "armor": 6.0,
 		"dps": 42.0, "scrap": 150, "cores": 10, "color": Color(0.75, 0.58, 0.34),
+	},
+	# 체력 50% 아래로 떨어지면 몸이 부서지며 눈덩이 무리가 쏟아집니다 (run.gd _damage)
+	"big_snowman": {
+		"name": "거대 눈사람", "speed": 16.0, "radius": 46.0, "armor": 3.0,
+		"dps": 30.0, "scrap": 70, "cores": 6, "color": Color(0.9, 0.94, 1.0),
+	},
+	# 8초마다 포효해 얼음 늑대 무리를 부릅니다 (run.gd _update_monsters)
+	"yeti": {
+		"name": "예티", "speed": 15.0, "radius": 54.0, "armor": 7.0,
+		"dps": 45.0, "scrap": 170, "cores": 12, "color": Color(0.85, 0.92, 1.0),
 	},
 }
 

@@ -1,7 +1,7 @@
 class_name RegionTable
 extends RefCounted
 ## 지역(맵) 정의. 지역을 늘리려면 REGIONS 에 항목을 하나 추가하면 됩니다.
-## 지역 2(모래 유적)는 전용 몬스터·보스·소품·배경음을 씁니다. 지역 3은 아직 지역 1의 것을 색과 수치만 바꿔 재사용합니다.
+## 지역 2(모래 유적)와 지역 3(얼어붙은 설원)은 전용 몬스터·보스·소품·배경음을 씁니다.
 ##
 ## 항목
 ##   id, name, desc            표시용
@@ -45,14 +45,19 @@ const REGIONS: Array[Dictionary] = [
 		"music": "battle_desert", "boss_music": "boss_desert",
 	},
 	{
-		"id": "crystal_canyon", "name": "수정 협곡", "desc": "바위투성이 협곡. 단단한 골렘이 웨이브 3부터 몰려옵니다.",
+		# id 는 저장 파일 호환 때문에 예전 이름(수정 협곡) 그대로 둡니다.
+		"id": "crystal_canyon", "name": "얼어붙은 설원", "desc": "눈보라 치는 설원. 매머드가 일찍 몰려오고 예티가 늑대 떼를 부릅니다.",
 		"mult": 1.7, "chip_mult": 2.2,
-		"weights": {"beetle": 7.0, "slime": 6.0}, "first_wave": {"beetle": 3, "bomber": 8},
-		"mid_boss": "carapace_queen", "region_boss": "carapace_queen", "requires": "dusk_forest",
-		"ground": [Color(0.36, 0.36, 0.4), Color(0.45, 0.45, 0.5), Color(0.55, 0.53, 0.56), Color(0.5, 0.42, 0.5)],
-		"sky_top": Color(0.2, 0.3, 0.6), "sky_horizon": Color(0.65, 0.78, 0.95),
-		"fog": Color(0.6, 0.68, 0.85), "sun": Color(0.9, 0.95, 1.0),
-		"props": {"tree_round": 0.3, "tree_pine": 1.0, "bush": 0.3}, "rocks": 4.0, "grass": 0.25,
+		"weights": {"slime": 0.0, "runner": 0.0, "beetle": 0.0, "bomber": 0.0,
+			"snowling": 7.0, "ice_wolf": 6.0, "mammoth": 6.0, "frost_wisp": 3.0},
+		"first_wave": {},
+		"mid_boss": "big_snowman", "region_boss": "yeti", "requires": "dusk_forest",
+		"ground": [Color(0.6, 0.68, 0.79), Color(0.7, 0.77, 0.87), Color(0.79, 0.85, 0.93), Color(0.58, 0.62, 0.7)],
+		"sky_top": Color(0.42, 0.56, 0.82), "sky_horizon": Color(0.86, 0.91, 0.98),
+		"fog": Color(0.85, 0.9, 0.97), "sun": Color(0.95, 0.97, 1.0), "sky_ground": Color(0.85, 0.9, 0.96),
+		"props": {"snowy_pine": 4.0, "ice_spike": 1.2, "snow_drift": 1.5}, "rocks": 0.5, "grass": 0.2,
+		"backdrop": "glacier", "landmark": "ice_castle", "grass_model": "frost_grass", "flower_model": "ice_shard",
+		"music": "battle_winter", "boss_music": "boss_winter",
 	},
 ]
 

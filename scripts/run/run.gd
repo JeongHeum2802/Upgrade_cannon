@@ -889,6 +889,14 @@ func _update_monsters(dt: float) -> void:
 				var n_sc: int = int(round(4.0 * maxf(1.0, horde_mult() * 0.5)))
 				for i in n_sc:
 					_spawn_monster("scorpion", false, m.pos + Vector2.from_angle(rng.randf() * TAU) * (m.radius + 25.0))
+		elif m.boss == "yeti":
+			# 예티: 8초마다 포효해 얼음 늑대 무리를 부름
+			m.summon_timer -= dt
+			if m.summon_timer <= 0.0:
+				m.summon_timer = 8.0
+				var n_wf: int = int(round(3.0 * maxf(1.0, horde_mult() * 0.5)))
+				for i in n_wf:
+					_spawn_monster("ice_wolf", false, m.pos + Vector2.from_angle(rng.randf() * TAU) * (m.radius + 25.0))
 		# 미끼 신호기: 미끼 반경 안의 일반 적은 대포 대신 미끼로 가서 머묾 (공격하지 않음)
 		if _lured(m):
 			var to_d: Vector2 = decoy_pos - m.pos
@@ -1208,6 +1216,12 @@ func _damage(m: Monster, amount: float, crit: bool, proc: bool, show: bool) -> v
 		m.speed *= 1.6
 		m.dps *= 1.3
 		_add_float(m.pos + Vector2(0, -m.radius - 10.0), "격노!", Color(1, 0.4, 0.3))
+	if m.boss == "big_snowman" and not m.split_done and m.hp < m.max_hp * 0.5:
+		# 거대 눈사람: 체력 절반에서 몸이 부서지며 눈덩이 무리가 쏟아짐
+		m.split_done = true
+		var n_sn: int = int(round(8.0 * maxf(1.0, horde_mult() * 0.5)))
+		for i in n_sn:
+			_spawn_monster("snowling", false, m.pos + Vector2.from_angle(TAU * i / float(n_sn)) * (m.radius + 15.0 + 8.0 * float(i % 3)))
 	if m.hp <= 0.0:
 		_kill(m, proc)
 

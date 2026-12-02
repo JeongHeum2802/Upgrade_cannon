@@ -21,12 +21,16 @@ const MONSTER_MODELS: Dictionary = {
 	"slime_king": "slime_king", "carapace_queen": "golem_boss",
 	"cactling": "cactling", "scorpion": "scorpion", "scarab": "scarab", "powder_jar": "powder_jar",
 	"giant_scorpion": "giant_scorpion", "sand_worm": "sand_worm",
+	"snowling": "snowling", "ice_wolf": "ice_wolf", "mammoth": "mammoth", "frost_wisp": "frost_wisp",
+	"big_snowman": "big_snowman", "yeti": "yeti",
 }
 const MONSTER_ANIM: Dictionary = {
 	"slime": "bounce", "runner": "waddle", "beetle": "stomp", "bomber": "hover",
 	"slime_king": "bounce", "carapace_queen": "stomp",
 	"cactling": "bounce", "scorpion": "waddle", "scarab": "stomp", "powder_jar": "waddle",
 	"giant_scorpion": "waddle", "sand_worm": "stomp",
+	"snowling": "bounce", "ice_wolf": "waddle", "mammoth": "stomp", "frost_wisp": "hover",
+	"big_snowman": "waddle", "yeti": "stomp",
 }
 ## 판정 반경 대비 그리기 배율 (가늘고 작은 모델을 알아보기 쉽게, 판정은 그대로)
 ## 카메라가 멀어진 뒤(원거리 사격 시점) 작게 보이지 않도록 모든 몬스터를 MONSTER_VIS_BASE 배로 그립니다.
@@ -36,7 +40,7 @@ const CANNON_MODEL_WALL_R: float = 0.8
 const CANNON_VIS: float = CannonRun.CANNON_RADIUS * PX / CANNON_MODEL_WALL_R
 ## 포탑 모델 기준 반경 (포신 위치 계산용, 모델 좌표)
 const TURRET_MODEL_R: float = 0.48
-const MONSTER_VIS_SCALE: Dictionary = {"runner": 1.3, "bomber": 1.2, "scorpion": 1.3, "powder_jar": 1.2, "giant_scorpion": 1.4}
+const MONSTER_VIS_SCALE: Dictionary = {"runner": 1.3, "bomber": 1.2, "scorpion": 1.3, "powder_jar": 1.2, "giant_scorpion": 1.4, "ice_wolf": 1.3, "frost_wisp": 1.2}
 
 var run: CannonRun
 var camera: Camera3D

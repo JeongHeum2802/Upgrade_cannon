@@ -405,6 +405,18 @@ def compose(name, bpm, bars, chords, scale, style, seed, lead_oct=0):
                 put("drums", kick() * 0.85 if kd == "D" else filt(snare(0.12), "high", 1500) * 0.6, t0 + pos * beat)
             for q in range(8):
                 put("drums", hat() * 0.2, t0 + q * beat / 2)
+        elif style == "winter":
+            # 겨울: 북은 거의 없이, 마디 첫 박의 낮은 울림과 작은 방울 소리만
+            put("drums", kick() * 0.22, t0)
+            put("drums", filt(hat(0.12), "high", 9000) * 0.12, t0 + 1.5 * beat)
+            put("drums", filt(hat(0.12), "high", 9000) * 0.12, t0 + 3.5 * beat)
+        elif style == "winter_boss":
+            # 겨울 보스: 느린 행진 북 (긴장감은 있되 시끄럽지 않게)
+            for q in range(4):
+                put("drums", kick() * (0.75 if q % 2 == 0 else 0.4), t0 + q * beat)
+                if q % 2 == 1:
+                    put("drums", snare() * 0.3, t0 + q * beat)
+                put("drums", hat() * 0.15, t0 + q * beat + beat / 2)
         elif style != "calm":
             for q in range(4):
                 if q % 2 == 0:
@@ -419,7 +431,7 @@ def compose(name, bpm, bars, chords, scale, style, seed, lead_oct=0):
             put("drums", hat() * 0.15, t0 + 2 * beat)
         # 베이스
         bnote = root - 24
-        if style == "calm":
+        if style in ("calm", "winter"):
             put("bass", osc("tri", note_hz(bnote), bar * 0.95) * env_exp(int(bar * 0.95 * SR), 1.2, 0.02) * 0.6, t0)
         else:
             for e in range(8):
@@ -428,10 +440,14 @@ def compose(name, bpm, bars, chords, scale, style, seed, lead_oct=0):
         # 화음 깔개
         put("pad", pad([tn - 12 for tn in tones], bar * 1.02) * 0.12, t0)
         # 아르페지오 (밝은 뜯는 소리)
-        step = beat / (2 if style == "calm" else 4)
+        step = beat / (2 if style in ("calm", "winter", "winter_boss") else 4)
         seq = tones + [tones[1] + 12, tones[2], tones[1]]
         for k in range(int(bar / step)):
-            put("arp", pluck(note_hz(seq[k % len(seq)] + 12), step * 1.8, 0.2) * 0.22, t0 + k * step)
+            if style.startswith("winter"):
+                # 겨울: 뜯는 소리 대신 맑은 종소리 (오르골 느낌)
+                put("arp", bell(note_hz(seq[k % len(seq)] + 24), step * 3.0, 0.5, 0.7) * 0.1, t0 + k * step)
+            else:
+                put("arp", pluck(note_hz(seq[k % len(seq)] + 12), step * 1.8, 0.2) * 0.22, t0 + k * step)
         # 선율 (8마디 중 마지막 마디는 길게 쉬어 반복 이음새를 부드럽게)
         rh = rhythm_bank[phrase[b % 4]]
         tt = t0
@@ -493,8 +509,30 @@ def make_region2():
             [A - 24 + x for x in phryg], "desert_boss", 55, -5)
 
 
+def make_region3():
+    """지역 3(얼어붙은 설원) 전용 소리. 앞 소리들의 난수 순서를 바꾸지 않도록 맨 뒤에 따로 만듭니다."""
+    # 처치: 눈이 푸석 흩어지는 소리 (눈덩이)
+    d = 0.3
+    sfx("die_snow", mix(filt(noise(d), "band", (1500, 6000)) * env_exp(int(d * SR), 0.06) * 0.8,
+                        filt(noise(d), "low", 800) * env_exp(int(d * SR), 0.04) * 0.5), 0.65)
+    # 처치: 얼음이 쨍그랑 깨지는 소리 (서리 정령)
+    d = 0.5
+    tinkle = np.zeros(int(d * SR))
+    for i in range(8):
+        tinkle += at(bell(rng.uniform(2400, 4800), 0.25, 0.08, 0.5) * 0.3, rng.uniform(0.0, 0.18), d)
+    sfx("die_ice", mix(tinkle, filt(noise(d), "high", 5000) * env_exp(int(d * SR), 0.03) * 0.5), 0.7)
+    # 배경음: 잔잔한 겨울 (느린 단조, 종소리 아르페지오, 북 거의 없음)
+    minor = [0, 2, 3, 5, 7, 8, 10]
+    A, F, C, G, E, D = 57, 53, 60, 55, 52, 50
+    compose("battle_winter", 84, 16, [(A, "m"), (F, "M"), (C, "M"), (G, "M"), (A, "m"), (D, "m"), (E, "M"), (A, "m")],
+            [A - 12 + x for x in minor], "winter", 61)
+    compose("boss_winter", 108, 16, [(D, "m"), (58, "M"), (C, "M"), (A, "M")],
+            [D - 12 + x for x in minor], "winter_boss", 73, -5)
+
+
 if __name__ == "__main__":
     make_sfx()
     make_ui_clean()
     make_music()
     make_region2()
+    make_region3()
