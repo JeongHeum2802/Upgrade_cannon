@@ -1,5 +1,5 @@
 extends Node
-## 진화 외형 캡처: godot --path . res://tools/preview/evo_capture.tscn -- <출력.png> [진화 id] [yaw] [pitch] [dist] [hud] [대포 id] [찍을 프레임, 기본 70]
+## 진화 외형 캡처: godot --path . res://tools/preview/evo_capture.tscn -- <출력.png> [진화 id] [yaw] [pitch] [dist] [hud] [대포 id] [찍을 프레임, 기본 70] [expand]
 ## 진화 카드를 바로 적용하고 몬스터를 둘러 세워 대포가 쏘는 중인 모습을 대포 가까이에서 찍습니다.
 ## 대포는 진화 id 로 정해지고, 진화 id 를 비우면("") 마지막 인자의 대포(기본 basic)의 진화 전 모습. hud 를 주면 평소 화면(HUD 포함)으로 찍습니다. 저장 데이터는 건드리지 않습니다.
 
@@ -29,6 +29,8 @@ func _process(_delta: float) -> void:
 		var evo: String = _arg(1, "")
 		if evo != "":
 			_run._apply_card(CardLibrary.find(evo))
+		if _arg(8, "") == "expand":
+			_run.beam_expand_time = 7.0 # 광선 확장 (레이저 기본 스킬) 켠 상태
 		for i in 8:
 			var a: float = TAU * float(i) / 8.0
 			_run._spawn_monster("slime", false, CannonRun.CANNON_POS + Vector2.from_angle(a) * (260.0 + 40.0 * float(i % 2)))
