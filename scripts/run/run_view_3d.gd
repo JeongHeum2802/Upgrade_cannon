@@ -958,20 +958,28 @@ func _draw_beams() -> void:
 		var boost: float = 3.0 if run.beam_expand_time > 0.0 else (2.0 if run.laser_overfocus else 1.0)
 		var flicker: float = 0.9 + 0.1 * sin(_time * 37.0) * sin(_time * 23.0)
 		var w: float = 0.45 * boost * flicker * run.cfg.area_mult
+		# 광선 확장: 판정 폭(run._line_damage 의 반폭 area(22))만큼 몸통이 굵어지고 바깥으로 넓게 번짐
+		var hit_w: float = run.area(22.0) * 2.0 * PX if run.beam_expand_time > 0.0 else 0.0
 		for k in range(0, beams.size() - 1, 2):
 			var a: Vector3 = _beam_start(beams[k], beams[k + 1])
 			var b: Vector3 = to_world(beams[k + 1], 0.55)
-			_beam_quad(a, b, w, Color(lc.r, lc.g, lc.b, 1.0))
+			if hit_w > 0.0:
+				_beam_quad(a, b, hit_w * 2.2 * flicker, Color(lc.r, lc.g, lc.b, 0.5))
+				_beam_quad(a, b, hit_w * 1.1 * flicker, Color(lc.r, lc.g, lc.b, 1.0))
+			else:
+				_beam_quad(a, b, w, Color(lc.r, lc.g, lc.b, 1.0))
 			_vfx.laser_beam(a, b, lc, boost, _fx_dt)
 	for f in rails:
 		# 레일건: 처음엔 넓고 눈부시다가 가늘어지며 사라짐 (radius = 판정 반폭 px)
 		var t: float = clampf(f.life / f.max_life, 0.0, 1.0)
+		# 몸통 폭 ≈ 판정 폭, 바깥 번짐은 그 두 배 남짓 (광선 확장 중에는 판정 폭이 1.6배라 함께 커짐)
 		var w2: float = f.radius * 2.0 * PX
 		var a2: Vector3 = _beam_start(f.pos, f.to)
 		var b2: Vector3 = to_world(f.to, 0.55)
 		var rc: Color = f.color
-		_beam_quad(a2, b2, w2 * (0.2 + 0.8 * t * t), Color(rc.r, rc.g, rc.b, 0.45 * pow(t, 0.7)))
-		_beam_quad(a2, b2, w2 * 0.25 * t, Color(rc.r, rc.g, rc.b, t))
+		_beam_quad(a2, b2, w2 * 2.2 * (0.5 + 0.5 * t * t), Color(rc.r, rc.g, rc.b, 0.4 * pow(t, 0.7)))
+		_beam_quad(a2, b2, w2 * 1.1 * (0.3 + 0.7 * t), Color(rc.r, rc.g, rc.b, 0.9 * t))
+		_beam_quad(a2, b2, w2 * 0.35 * t, Color(rc.r, rc.g, rc.b, t))
 	_beam_im.surface_end()
 
 
