@@ -63,9 +63,9 @@ const CARDS: Array[Dictionary] = [
 		"params": {"ramp_max": 4.0, "ramp_time": 3.0},
 		"model": {"turret": "cannon_turret_laser_focus"}},
 	{"id": "evo_laser_pierce", "kind": "evolution", "name": "관통 광선", "weight": 1.0, "requires": "",
-		"desc": "레이저가 사거리 끝까지\n뚫고 나가 선 위 모든 적 조사\n공격력 ×0.8",
-		"damage_mult": 0.8, "color": Color(0.5, 1.0, 0.7),
-		"params": {"pierce": true},
+		"desc": "레일건: 연사 ×0.3, 공격력 ×2.5\n넓은 광선 한 발을 사거리 끝까지\n쏴서 선 위의 모든 적에게 피해",
+		"damage_mult": 2.5, "fire_rate_mult": 0.3, "color": Color(0.5, 1.0, 0.7),
+		"params": {"weapon": "beam", "width": 30.0},
 		"model": {"turret": "cannon_turret_laser_pierce"}},
 	# --- 박격포
 	{"id": "evo_mortar_heavy", "kind": "evolution", "name": "중박격포", "weight": 1.0, "requires": "",

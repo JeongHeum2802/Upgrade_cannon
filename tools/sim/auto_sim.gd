@@ -184,6 +184,12 @@ func _choose_stat() -> String:
 
 
 func _pick_card() -> int:
+	# evo=<진화 id> 를 주면 진화 카드는 그것만 고릅니다 (진화 하나만 따로 비교할 때)
+	var want: String = opts.get("evo", "")
+	if want != "":
+		for i in run.current_offer.size():
+			if String(run.current_offer[i]["id"]) == want:
+				return i
 	return rng.randi() % run.current_offer.size()
 
 

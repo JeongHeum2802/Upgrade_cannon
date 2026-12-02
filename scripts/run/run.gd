@@ -1040,6 +1040,7 @@ func _rebuild_weapon() -> void:
 	var over: Dictionary = evolution_def.get("params", {})
 	for k in over.keys():
 		weapon_params[k] = over[k]
+	Audio.set_loop("laser_loop", false) # 레이저에서 다른 방식(레일건)으로 바뀌면 조사음이 남지 않게
 	weapon = Weapon.create(String(weapon_params.get("weapon", "projectile")), self)
 
 
