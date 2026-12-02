@@ -27,7 +27,7 @@ description: Upgrade Cannon에 새 맵(지역)을 추가할 때 사용. 난이�
 | 필드 | 뜻 |
 |---|---|
 | `id` | 지역 id. 저장 파일(`selected_region`, `cleared_regions`)에 남으니 바꾸지 않음 |
-| `mult` | 몬스터 체력과 위협 예산 배율. 지금: 초원 1.0, 황혼의 숲 1.3, 수정 협곡 1.7 |
+| `mult` | 몬스터 체력과 위협 예산 배율. 지금: 초원 1.0, 모래 유적 1.3, 수정 협곡 1.7 |
 | `chip_mult` | 기술 칩 정산 배율. 지금: 1.0 / 1.5 / 2.2 |
 | `weights` | 몬스터 등장 가중치 덮어쓰기 (`MonsterTable.DEFS` 의 키만). 없는 종류는 기본값 |
 | `first_wave` | 몬스터 첫 등장 웨이브 덮어쓰기 |
@@ -37,6 +37,10 @@ description: Upgrade Cannon에 새 맵(지역)을 추가할 때 사용. 난이�
 | `sky_top`, `sky_horizon`, `fog`, `sun` | 하늘, 지평선, 안개, 햇빛 색 |
 | `props` | 들판 바깥 소품 비율. 키는 `assets/models/<키>.glb` 모델 이름 (지금 `tree_round`, `tree_pine`, `bush`) |
 | `rocks`, `grass` | 바위 수, 풀·꽃 수 배율 (기본 1.0) |
+| `backdrop`, `landmark` | 먼 배경 모델 (기본 `mountain`), 랜드마크 모델 (기본 `castle`, `""` 이면 없음). 모래 유적은 `mesa`, `pyramid` |
+| `grass_model`, `flower_model` | 바닥에 깔리는 풀·꽃 모델 (기본 `grass`, `flower`, `""` 이면 없음) |
+| `sky_ground` | 지평선 아래 하늘색 (선택, 기본 초록빛) |
+| `music`, `boss_music` | 전투·보스 배경음 이름 (`assets/audio/music/<이름>.wav`, 기본 `battle`, `boss`). 새 곡은 `tools/audio/make_sounds.py` 에서 합성하고, `.import` 의 `edit/loop_mode=2` 로 반복을 켜고, `audio.gd` 의 `MUSIC_DB` 에 음량을 넣음 |
 
 ## 2. 이 지역만의 몬스터·보스·소품 (필요할 때)
 
@@ -57,6 +61,6 @@ Godot --path . res://tools/preview/capture.tscn -- assets/ui/lobby_bg_<id>.png 8
 ## 4. 검증
 
 - `docs/guides/verify-content.md` 를 따릅니다. 봇은 `region=<id>` 로 고릅니다 (봇은 모든 지역을 해금한 상태로 돌림).
-- 비교 기준 (메타 0, 기본 대포): 초원 약 83%, 황혼의 숲 약 75%, 수정 협곡 약 33%. 뒤 지역일수록 메타 강화 없이는 어려워지는 것이 의도입니다. 새 지역의 목표 승률은 사용자와 정하고, 결과 숫자를 보고합니다.
+- 비교 기준 (메타 0, 기본 대포): 초원 약 83%, 모래 유적 약 53%, 수정 협곡 약 33%. 뒤 지역일수록 메타 강화 없이는 어려워지는 것이 의도입니다. 새 지역의 목표 승률은 사용자와 정하고, 결과 숫자를 보고합니다.
 - `ui_capture.tscn -- base 출력.png` 로 기지 화면에서 지역 이름·설명이 잘 나오는지 봅니다. 디버그 버튼 "지역 해금"으로 잠긴 지역도 열 수 있습니다.
 - `README.md` 의 "지역(맵) 추가하기" 절과 "들어간 것" 표에 한 줄 반영합니다.

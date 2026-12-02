@@ -324,6 +324,147 @@ def build_mage():
     export("mage")
 
 
+# ---------------------------------------------------------------------
+# 지역 2 모래 유적 몬스터
+# ---------------------------------------------------------------------
+
+def cactling_parts():
+    # 선인장꼬마 (슬라임 자리): 통통한 기둥 몸, 짧은 팔 두 개, 머리에 분홍 꽃
+    green, dark = "#4f9a46", "#3d7a36"
+    part("cyl", (0, 0, 0.6), (0.6, 0.6, 0.55), green, seg=10, smooth=True, jitter=0.0)
+    part("sphere", (0, 0, 1.15), (0.6, 0.6, 0.34), green, seg=10, rings=6, smooth=True, jitter=0.0)
+    for i in range(10):
+        a = i * math.tau / 10
+        part("cube", (math.cos(a) * 0.6, math.sin(a) * 0.6, 0.65), (0.035, 0.035, 0.5), dark, rot=(0, 0, math.degrees(a)))
+    for i in range(8):
+        a = i * math.tau / 8 + 0.3
+        part("cone", (math.cos(a) * 0.66, math.sin(a) * 0.66, 0.45 + (i % 3) * 0.3), (0.02, 0.02, 0.08), "#f4ecd0", seg=3, depth=2.0,
+             rot=(-math.sin(a) * 90, math.cos(a) * 90, 0), jitter=0.0)
+    for sx in (-1, 1):
+        part("cyl", (sx * 0.78, 0, 0.75), (0.18, 0.18, 0.22), green, seg=8, rot=(0, 90, 0))
+        part("cyl", (sx * 0.96, 0, 0.98), (0.16, 0.16, 0.22), green, seg=8, smooth=True)
+        part("sphere", (sx * 0.96, 0, 1.2), (0.16, 0.16, 0.1), green, seg=8, rings=4, smooth=True)
+        part("sphere", (sx * 0.22, -0.57, 0.88), (0.08, 0.05, 0.12), "#15151c", smooth=True, jitter=0.0)
+        part("sphere", (sx * 0.2, -0.61, 0.93), (0.03, 0.02, 0.035), "#ffffff", smooth=True, jitter=0.0)
+    part("sphere", (0, -0.58, 0.68), (0.07, 0.03, 0.03), "#2a1a24", smooth=True, jitter=0.0)
+    for i in range(5):
+        a = i * math.tau / 5
+        part("sphere", (math.cos(a) * 0.15, math.sin(a) * 0.15, 1.5), (0.13, 0.13, 0.06), "#ff6fae", smooth=True, jitter=0.0)
+    part("sphere", (0, 0, 1.53), (0.08, 0.08, 0.05), "#ffe36a", smooth=True, jitter=0.0)
+    part("cyl", (0, 0, 0.06), (0.68, 0.68, 0.06), "#b58a52", seg=12)
+
+
+def scorpion_parts(c="#d0883a", dark="#8f5a24", sting="#ffdf4a"):
+    # 전갈 (러너 자리): 납작한 몸, 앞으로 뻗은 집게, 등 위로 말린 꼬리와 빛나는 독침
+    part("sphere", (0, 0.1, 0.35), (0.6, 0.85, 0.28), c, seg=12, rings=6)
+    for i in range(3):
+        part("sphere", (0, -0.4 + i * 0.4, 0.45), (0.5 - i * 0.05, 0.22, 0.16), dark, seg=10, rings=5)
+    tail = [(0.85, 0.42, 0.17), (1.05, 0.66, 0.17), (1.13, 0.95, 0.16), (1.04, 1.22, 0.15), (0.84, 1.42, 0.14), (0.58, 1.5, 0.13)]
+    for i, (y, z, r) in enumerate(tail):
+        part("sphere", (0, y, z), (r, r, r), c if i % 2 else dark, seg=10, rings=6)
+    part("sphere", (0, 0.38, 1.44), (0.13, 0.13, 0.11), sting, seg=8, rings=5, glow=True)
+    part("cone", (0, 0.2, 1.33), (0.07, 0.07, 0.16), sting, seg=6, depth=2.0, rot=(-120, 0, 0), glow=True)
+    for sx in (-1, 1):
+        part("cyl", (sx * 0.42, -0.72, 0.3), (0.07, 0.07, 0.3), c, seg=6, rot=(80, 0, sx * 30))
+        part("sphere", (sx * 0.55, -1.05, 0.32), (0.22, 0.3, 0.14), dark, seg=10, rings=6)
+        part("cone", (sx * 0.42, -1.35, 0.32), (0.07, 0.07, 0.15), dark, seg=4, depth=2.0, rot=(90, 0, 0))
+        part("cone", (sx * 0.62, -1.33, 0.32), (0.06, 0.06, 0.13), dark, seg=4, depth=2.0, rot=(90, 0, 0))
+        for k in range(3):
+            part("cyl", (sx * 0.65, -0.2 + k * 0.35, 0.18), (0.04, 0.04, 0.28), dark, seg=4, rot=(0, sx * 60, 0))
+        part("sphere", (sx * 0.14, -0.72, 0.58), (0.06, 0.05, 0.06), "#1a0d08", smooth=True, jitter=0.0)
+
+
+def build_cactling():
+    cactling_parts()
+    export("cactling")
+
+
+def build_scorpion():
+    scorpion_parts()
+    export("scorpion")
+
+
+def scarab_parts():
+    # 풍뎅이 (갑각충 자리): 청록 금속 등딱지에 금테, 머리 뿔과 빛나는 눈
+    part("sphere", (0, 0.1, 0.55), (0.85, 1.0, 0.55), "#1f6f72", seg=14, rings=8, smooth=True, jitter=0.0)
+    part("cube", (0, 0.1, 0.98), (0.03, 0.9, 0.12), "#e8c050")
+    part("torus", (0, 0.1, 0.45), (0.88, 1.03, 0.6), "#e8c050", seg=16, r2=0.06)
+    part("ico", (0.0, 0.25, 1.08), (0.12, 0.12, 0.05), "#e8c050", subdiv=1)
+    part("sphere", (0, -0.85, 0.45), (0.45, 0.32, 0.3), "#173f40", smooth=True, jitter=0.0)
+    part("cone", (0, -1.1, 0.75), (0.1, 0.1, 0.35), "#e8c050", seg=6, depth=2.0, rot=(-40, 0, 0))
+    for sx in (-1, 1):
+        part("sphere", (sx * 0.2, -1.12, 0.52), (0.07, 0.04, 0.06), "#6effe8", glow=True, smooth=True, jitter=0.0)
+        for k in range(3):
+            part("cyl", (sx * 0.85, -0.4 + k * 0.45, 0.2), (0.06, 0.06, 0.3), "#173f40", seg=5, rot=(0, sx * 55, 0))
+
+
+def build_scarab():
+    scarab_parts()
+    export("scarab")
+
+
+def powder_jar_parts():
+    # 화약 항아리 (폭탄벌레 자리): 다리 달린 토기 항아리, 불붙은 심지, 빛나는 눈
+    part("sphere", (0, 0, 0.72), (0.74, 0.74, 0.7), "#c06a3a", seg=14, rings=8, jitter=0.0)
+    part("cyl", (0, 0, 1.38), (0.36, 0.36, 0.12), "#a0552c", seg=12)
+    part("torus", (0, 0, 0.75), (0.74, 0.74, 0.74), "#e8c050", seg=16, r2=0.05)
+    part("torus", (0, 0, 1.1), (0.58, 0.58, 0.58), "#3a2a1a", seg=16, r2=0.04)
+    part("cyl", (0, 0, 1.56), (0.04, 0.04, 0.16), "#3a2a1a", seg=5)
+    part("ico", (0, 0, 1.78), (0.13, 0.13, 0.18), "#ffb43a", glow=True)
+    part("ico", (0, 0, 1.88), (0.07, 0.07, 0.1), "#fff2a0", glow=True)
+    for sx in (-1, 1):
+        part("sphere", (sx * 0.22, -0.68, 0.86), (0.09, 0.04, 0.09), "#ffdf4a", glow=True, smooth=True, jitter=0.0)
+        part("cyl", (sx * 0.3, 0, 0.12), (0.1, 0.1, 0.14), "#7a4020", seg=6)
+    part("cube", (0, -0.72, 0.6), (0.2, 0.02, 0.03), "#3a1a0a")
+
+
+def build_powder_jar():
+    powder_jar_parts()
+    export("powder_jar")
+
+
+def giant_scorpion_parts():
+    scorpion_parts("#a63a2a", "#5a1a14", "#9dff6a")
+    # 등의 뼈 가시와 머리 볏
+    for i in range(3):
+        part("cone", (0, -0.35 + i * 0.4, 0.66), (0.08, 0.08, 0.16), "#e8d8b0", seg=4, depth=2.0)
+    for sx in (-1, 0, 1):
+        part("cone", (sx * 0.18, -0.78, 0.7), (0.05, 0.05, 0.14), "#e8c050", seg=4, depth=2.0, rot=(-20, sx * 20, 0))
+
+
+def build_giant_scorpion():
+    giant_scorpion_parts()
+    export("giant_scorpion")
+
+
+def sand_worm_parts():
+    # 모래 군주: 모래 위로 솟은 마디 몸통, 이빨이 둘러싼 입, 목구멍 불빛
+    for i in range(6):
+        z = 0.3 + i * 0.55
+        y = math.sin(i * 0.6) * 0.25
+        r = 1.0 - i * 0.04
+        part("cyl", (0, y, z), (r, r, 0.3), "#c49a5a" if i % 2 else "#a77c42", seg=14, jitter=0.03)
+        if i % 2 == 0:
+            for k in range(6):
+                a = k * math.tau / 6 + i
+                part("cone", (math.cos(a) * r, y + math.sin(a) * r, z), (0.08, 0.08, 0.14), "#e8d8b0", seg=4, depth=2.0,
+                     rot=(-math.sin(a) * 90, math.cos(a) * 90, 0))
+    part("cyl", (0, 0.3, 3.7), (1.05, 1.05, 0.2), "#8a5a30", seg=14, rot=(-25, 0, 0))
+    part("cyl", (0, 0.28, 3.72), (0.75, 0.75, 0.22), "#3a0f0f", seg=14, rot=(-25, 0, 0))
+    for i in range(10):
+        a = i * math.tau / 10
+        part("cone", (math.cos(a) * 0.82, 0.28 + math.sin(a) * 0.74, 3.82 + math.sin(a) * 0.35), (0.1, 0.1, 0.22), "#f2ead0", seg=4, depth=2.0, rot=(-25, 0, 0))
+    part("ico", (0, 0.4, 3.5), (0.3, 0.3, 0.3), "#ff7a2a", glow=True)
+    for a in range(4):
+        aa = a * math.tau / 4 + 0.4
+        rockify(part("ico", (math.cos(aa) * 1.1, math.sin(aa) * 1.1, 0.12), (0.5, 0.4, 0.2), "#d8b878", subdiv=1), 0.08, a)
+
+
+def build_sand_worm():
+    sand_worm_parts()
+    export("sand_worm")
+
+
 # =====================================================================
 # 대포 (실제 크기 m, 포신 방향 +X)
 # =====================================================================
@@ -482,6 +623,81 @@ def build_castle():
     part("cube", (0, 2.75, 11.7), (0.02, 0.28, 0.18), "#d8322f")
     export("castle")
 
+
+
+# ---------------------------------------------------------------------
+# 지역 2 모래 유적 환경
+# ---------------------------------------------------------------------
+
+def build_cactus_parts():
+    green = "#4f9a46"
+    part("cyl", (0, 0, 1.3), (0.28, 0.28, 1.3), green, seg=10, smooth=True, jitter=0.0)
+    part("sphere", (0, 0, 2.6), (0.28, 0.28, 0.2), green, smooth=True, jitter=0.0)
+    for sx, z in ((-1, 1.2), (1, 1.6)):
+        part("cyl", (sx * 0.45, 0, z), (0.16, 0.16, 0.22), green, seg=8, rot=(0, 90, 0))
+        part("cyl", (sx * 0.6, 0, z + 0.45), (0.16, 0.16, 0.45), green, seg=8, smooth=True)
+        part("sphere", (sx * 0.6, 0, z + 0.9), (0.16, 0.16, 0.12), green, smooth=True, jitter=0.0)
+    part("sphere", (0, -0.1, 2.75), (0.1, 0.1, 0.05), "#ff6fae", smooth=True, jitter=0.0)
+
+
+def build_cactus():
+    build_cactus_parts()
+    export("cactus")
+
+
+def ruin_pillar_parts():
+    sand, light = "#d9b77a", "#e4c690"
+    part("cube", (0, 0, 0.15), (0.6, 0.6, 0.15), sand)
+    part("cyl", (0, 0, 1.4), (0.4, 0.4, 1.2), light, seg=10, jitter=0.04)
+    part("cube", (0.1, 0, 2.7), (0.55, 0.5, 0.12), sand, rot=(0, 8, 0))
+    rockify(part("cyl", (0.9, 0.3, 0.25), (0.35, 0.35, 0.25), light, seg=10, rot=(80, 0, 30), jitter=0.04), 0.03, 4)
+
+
+def build_ruin_pillar():
+    ruin_pillar_parts()
+    export("ruin_pillar")
+
+
+def build_mesa():
+    # 먼 배경의 붉은 사암 탁상 바위 (산 자리)
+    r = random.Random(12)
+    for (x, y, rr, h, c) in [(0, 0, 9, 7, "#c8784a"), (8, 4, 6, 5, "#b86a40"), (-8, 3, 5, 4, "#d08a58")]:
+        m = part("cyl", (x, y, h / 2), (rr, rr * 0.8, h / 2), c, seg=9, jitter=0.05)
+        for v in m.data.vertices:
+            v.co.x *= r.uniform(0.85, 1.12)
+            v.co.y *= r.uniform(0.85, 1.12)
+        part("cyl", (x, y, h * 0.45), (rr * 1.01, rr * 0.81, 0.25), "#e0a070", seg=9, jitter=0.02)
+        part("cyl", (x, y, h + 0.1), (rr * 0.92, rr * 0.74, 0.12), "#e8b27a", seg=9, jitter=0.02)
+    export("mesa")
+
+
+def build_pyramid():
+    # 성 자리: 계단식 피라미드와 꼭대기의 빛나는 돌
+    for i in range(6):
+        w = 6.0 - i * 0.95
+        part("cube", (0, 0, 0.5 + i * 1.0), (w, w, 0.5), "#e0c088" if i % 2 else "#d4b27a", jitter=0.03)
+    part("cube", (0, -6.05, 1.2), (1.0, 0.1, 1.2), "#4a3420")
+    part("cone", (0, 0, 6.6), (0.7, 0.7, 0.6), "#7af0ff", seg=4, depth=2.0, glow=True, rot=(0, 0, 45))
+    for x in (-3.2, 3.2):
+        part("cube", (x, -7.2, 1.6), (0.5, 0.5, 1.6), "#d9b77a")
+        part("cube", (x, -7.2, 3.35), (0.7, 0.7, 0.15), "#c8a46a")
+    export("pyramid")
+
+
+def build_dry_grass():
+    r = random.Random(6)
+    for i in range(5):
+        a = i * math.tau / 5 + r.uniform(-0.3, 0.3)
+        d = r.uniform(0.02, 0.1)
+        part("cone", (math.cos(a) * d, math.sin(a) * d, 0.13), (0.03, 0.03, 0.13), r.choice(["#c8a45a", "#b8944a", "#d8b86a"]),
+             seg=3, depth=2.0, rot=(r.uniform(-30, 30), r.uniform(-30, 30), 0), jitter=0.0)
+    export("dry_grass")
+
+
+def build_pebble():
+    rockify(part("ico", (0, 0, 0.04), (0.09, 0.07, 0.05), "#b89a6a", subdiv=1, jitter=0.08), 0.01, 3)
+    rockify(part("ico", (0.12, 0.05, 0.03), (0.06, 0.05, 0.04), "#a8865a", subdiv=1, jitter=0.08), 0.01, 4)
+    export("pebble")
 
 
 # =====================================================================
@@ -1099,6 +1315,8 @@ else:
     for fn in (build_slime, build_slime_king, build_zombie, build_golem, build_golem_boss, build_mage,
                build_cannon_base, build_cannon_turret, build_cannon_barrel,
                build_tree_round, build_tree_pine, build_bush, build_rock, build_grass, build_flower,
-               build_mountain, build_castle, build_scrap, build_core, build_chip):
+               build_mountain, build_castle, build_scrap, build_core, build_chip,
+               build_cactling, build_scorpion, build_scarab, build_powder_jar, build_giant_scorpion, build_sand_worm,
+               build_cactus, build_ruin_pillar, build_mesa, build_pyramid, build_dry_grass, build_pebble):
         fn()
 print("DONE")

@@ -349,7 +349,14 @@ def compose(name, bpm, bars, chords, scale, style, seed, lead_oct=0):
         tones = [root + i for i in ([0, 4, 7] if quality == "M" else [0, 3, 7])]
         t0 = b * bar
         # 북
-        if style != "calm":
+        if style.startswith("desert"):
+            # 사막: 둠(D)-텍(T) 리듬 (D T . T D . T .), 보스는 끝에 둠 하나 더
+            hits = [(0, "D"), (0.5, "T"), (1.5, "T"), (2, "D"), (3, "T")] + ([(3.5, "D")] if style == "desert_boss" else [])
+            for pos, kd in hits:
+                put("drums", kick() * 0.85 if kd == "D" else filt(snare(0.12), "high", 1500) * 0.6, t0 + pos * beat)
+            for q in range(8):
+                put("drums", hat() * 0.2, t0 + q * beat / 2)
+        elif style != "calm":
             for q in range(4):
                 if q % 2 == 0:
                     put("drums", kick() * 0.9, t0 + q * beat)
@@ -413,6 +420,31 @@ def make_music():
     compose("boss", 146, 16, [(A - 12, "m"), (F - 12, "M"), (G - 12, "M"), (E - 12, "M")], [A - 24 + s for s in minor], "boss", 33, -5)
 
 
+def make_region2():
+    """지역 2(모래 유적) 전용 소리. 기존 소리의 난수 순서를 바꾸지 않도록 맨 뒤에 따로 만듭니다."""
+    # 처치: 껍데기가 바스러지는 소리 (전갈, 풍뎅이)
+    d = 0.22
+    clicks = np.zeros(int(d * SR))
+    for i in range(7):
+        g = filt(noise(0.03), "band", (1800 + i * 300, 7000)) * env_exp(int(0.03 * SR), 0.006)
+        clicks += at(g, rng.uniform(0, 0.12), d)
+    sfx("die_shell", mix(clicks, sweep(500, 180, d, 4) * env_exp(int(d * SR), 0.04) * 0.4), 0.7)
+    # 처치: 토기 항아리가 깨지는 소리
+    d = 0.4
+    shards = np.zeros(int(d * SR))
+    for i in range(10):
+        shards += at(bell(rng.uniform(1800, 3600), 0.12, 0.03, 0.6) * 0.3, rng.uniform(0.02, 0.2), d)
+    sfx("die_pot", mix(sweep(220, 90, d, 4) * env_exp(int(d * SR), 0.06), filt(noise(d), "band", (600, 3000)) * env_exp(int(d * SR), 0.05) * 0.6, shards), 0.75)
+    # 배경음: 프리지안 도미넌트 음계(사막풍), 둠-텍 북
+    phryg = [0, 1, 4, 5, 7, 8, 10]
+    E, F, D, A = 64, 65, 62, 57
+    compose("battle_desert", 124, 16, [(E - 12, "M"), (F - 12, "M"), (E - 12, "M"), (D - 12, "m"), (A - 12, "m"), (F - 12, "M"), (E - 12, "M"), (E - 12, "M")],
+            [E - 12 + x for x in phryg], "desert", 44)
+    compose("boss_desert", 140, 16, [(A - 12, "M"), (58 - 12, "M"), (A - 12, "M"), (55 - 12, "m")],
+            [A - 24 + x for x in phryg], "desert_boss", 55, -5)
+
+
 if __name__ == "__main__":
     make_sfx()
     make_music()
+    make_region2()
