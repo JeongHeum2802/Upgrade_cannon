@@ -57,6 +57,11 @@ var _env: Environment
 var _barrel: MeshInstance3D
 var _barrel_rest: Vector3 = Vector3.ZERO
 var _recoil: float = 0.0 ## 포신 반동 (1 → 0)
+var _barrel_mat: StandardMaterial3D
+var _barrel_default: Mesh ## 차체 기본 포신 (진화 전용 모델이 없을 때)
+var _shown_evolution: String = "" ## 지금 화면에 붙은 포신이 어느 진화 것인지
+var _barrel_spin: float = 0.0 ## 진화 모델의 최대 회전 속도 (rad/s, 0 = 돌지 않음)
+var _spin_power: float = 0.0 ## 쏘는 동안 1로 오르고 멈추면 서서히 0
 var _shake: float = 0.0 ## 화면 흔들림 세기 (0 ~ 1)
 var _base_h_offset: float = 0.0
 
@@ -398,6 +403,7 @@ func _build_cannon() -> void:
 	head.mesh = head_mesh
 	_turret.add_child(head)
 	# 포신은 터렛의 +X 방향. 모델은 길이 1(x 0~1), 반경 1이라 차체 수치로 스케일합니다.
+	_barrel_mat = stone
 	var barrel_mesh: Mesh = _load_model("cannon_barrel", stone, stone)
 	var barrel: MeshInstance3D = MeshInstance3D.new()
 	var blen: float = run.chassis.barrel_length
@@ -419,6 +425,23 @@ func _build_cannon() -> void:
 	_turret.add_child(barrel)
 	_barrel = barrel
 	_barrel_rest = barrel.position
+	_barrel_default = barrel_mesh
+
+
+## 진화 카드의 "model" 항목으로 포신 모델을 바꿉니다.
+## {"barrel": "cannon_barrel_<이름>", "barrel_spin": 초당 회전(rad)} — 모델은 기본 포신과 같은 좌표계
+## (길이 1, 반경 1, +X)로 만들어 차체의 포신 길이·반경 스케일을 그대로 씁니다.
+func _apply_evolution_model() -> void:
+	_shown_evolution = run.evolution
+	var model: Dictionary = run.evolution_def.get("model", {})
+	_barrel_spin = float(model.get("barrel_spin", 0.0))
+	var mesh: Mesh = _barrel_default
+	if model.has("barrel"):
+		var m: Mesh = _load_model(String(model["barrel"]), _barrel_mat, _barrel_mat)
+		if m != null and not (_barrel_default is CylinderMesh):
+			mesh = m
+	_barrel.mesh = mesh
+	_barrel.rotation.x = 0.0
 
 
 ## 초원 소품: 나무·바위는 생성 거리 바깥, 풀·꽃은 전장 전체, 먼 산과 성은 배경.
@@ -590,6 +613,7 @@ func muzzle_world(dir: Vector3) -> Vector3:
 
 func recoil(amount: float) -> void:
 	_recoil = maxf(_recoil, amount)
+	_spin_power = 1.0
 
 
 func shake(amount: float) -> void:
@@ -606,6 +630,10 @@ func _update_feedback(delta: float, fx_dt: float) -> void:
 	_recoil *= exp(-fx_dt * 16.0)
 	if _barrel != null:
 		_barrel.position = _barrel_rest - Vector3(run.chassis.barrel_length * 0.22 * _recoil, 0.0, 0.0)
+		# 회전 포신(개틀링): 쏘는 동안 돌고, 멈추면 천천히 멈춤
+		if _barrel_spin > 0.0:
+			_spin_power = maxf(0.0, _spin_power - fx_dt * 1.5)
+			_barrel.rotation.x = fmod(_barrel.rotation.x + _barrel_spin * _spin_power * fx_dt, TAU)
 	# 화면 흔들림: 세기의 제곱만큼 (작은 폭발은 살짝, 큰 폭발은 확실히). 거리에 비례해 화면상 크기를 맞춤
 	_shake = maxf(0.0, _shake - delta * 1.8)
 	var amp: float = _shake * _shake * 0.9 * cam_dist / run.cfg.camera_distance
@@ -662,6 +690,8 @@ func _process(delta: float) -> void:
 
 func _update_cannon() -> void:
 	_turret.rotation.y = -run.aim_angle
+	if run.evolution != _shown_evolution:
+		_apply_evolution_model()
 	# 기본 대포는 컨셉 아트의 주황색 그대로, 다른 차체·진화는 그 색으로 물들입니다.
 	var col: Color = run.cannon_color()
 	var recolor: float = 0.0 if run.evolution == "" and run.chassis.id == "basic" else 0.75

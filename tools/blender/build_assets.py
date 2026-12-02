@@ -16,7 +16,7 @@ import os
 from mathutils import Vector
 
 argv = sys.argv
-OUT = argv[argv.index("--") + 1] if "--" in argv and argv[argv.index("--") + 1] != "--icons" else os.path.join(os.path.dirname(__file__), "..", "..", "assets", "models")
+OUT = argv[argv.index("--") + 1] if "--" in argv and not argv[argv.index("--") + 1].startswith("--") else os.path.join(os.path.dirname(__file__), "..", "..", "assets", "models")
 os.makedirs(OUT, exist_ok=True)
 
 
@@ -536,6 +536,32 @@ def build_cannon_barrel():
     part("cone", (0.9, 0, 0), (1.0, 1.0, 0.07), ring, seg=16, depth=2.0, r1=0.95, r2=1.25, rot=(0, 90, 0), jitter=0.0)
     part("cyl", (0.98, 0, 0), (1.22, 1.22, 0.03), ring, seg=16, rot=(0, 90, 0), jitter=0.0)
     export("cannon_barrel")
+
+
+# 진화 전용 포신: cannon_barrel_<진화 이름>. 기본 포신과 같은 좌표계(길이 1, 반경 1, +X)라
+# Godot에서 같은 (길이, 반경, 반경) 스케일로 붙고, 진화 카드의 "model" 항목이 이 이름을 고릅니다.
+
+def build_cannon_barrel_gatling():
+    # 개틀링: 총열 6개 묶음. X축으로 돌아가도록 만들었습니다 (Godot에서 쏘는 동안 회전).
+    black, steel, brass = "#1f1f23", "#3a3b42", "#c9a23a"
+    # 뒤쪽 구동부: 굵은 드럼 + 놋쇠 띠
+    part("cyl", (0.12, 0, 0), (1.12, 1.12, 0.12), steel, seg=18, rot=(0, 90, 0), smooth=True, jitter=0.0)
+    part("cyl", (0.02, 0, 0), (1.2, 1.2, 0.03), black, seg=18, rot=(0, 90, 0), jitter=0.0)
+    part("cyl", (0.25, 0, 0), (1.18, 1.18, 0.025), brass, seg=18, rot=(0, 90, 0), jitter=0.0)
+    # 가운데 축
+    part("cyl", (0.6, 0, 0), (0.28, 0.28, 0.36), black, seg=10, rot=(0, 90, 0), jitter=0.0)
+    # 총열 6개
+    for i in range(6):
+        a = i * math.tau / 6
+        y, z = math.cos(a) * 0.66, math.sin(a) * 0.66
+        part("cyl", (0.62, y, z), (0.24, 0.24, 0.38), black, seg=10, rot=(0, 90, 0), smooth=True, jitter=0.0)
+        # 총구 (밝은 테두리 + 어두운 구멍)
+        part("cyl", (1.0, y, z), (0.27, 0.27, 0.015), steel, seg=10, rot=(0, 90, 0), jitter=0.0)
+        part("cyl", (1.012, y, z), (0.13, 0.13, 0.008), "#0a0a0c", seg=8, rot=(0, 90, 0), jitter=0.0)
+    # 총열을 묶는 고리 2개 (가운데 놋쇠, 앞쪽 강철)
+    part("cyl", (0.52, 0, 0), (1.0, 1.0, 0.04), brass, seg=18, rot=(0, 90, 0), jitter=0.0)
+    part("cyl", (0.88, 0, 0), (0.98, 0.98, 0.035), steel, seg=18, rot=(0, 90, 0), jitter=0.0)
+    export("cannon_barrel_gatling")
 
 
 # =====================================================================
@@ -1312,11 +1338,14 @@ if ICONS:
         if only is None or nm in only:
             render_icon(nm, fn, icon_dir)
 else:
+    # --only cannon_barrel_gatling 처럼 주면 그 모델만 다시 만듭니다
+    only = argv[argv.index("--only") + 1].split(",") if "--only" in argv else None
     for fn in (build_slime, build_slime_king, build_zombie, build_golem, build_golem_boss, build_mage,
-               build_cannon_base, build_cannon_turret, build_cannon_barrel,
+               build_cannon_base, build_cannon_turret, build_cannon_barrel, build_cannon_barrel_gatling,
                build_tree_round, build_tree_pine, build_bush, build_rock, build_grass, build_flower,
                build_mountain, build_castle, build_scrap, build_core, build_chip,
                build_cactling, build_scorpion, build_scarab, build_powder_jar, build_giant_scorpion, build_sand_worm,
                build_cactus, build_ruin_pillar, build_mesa, build_pyramid, build_dry_grass, build_pebble):
-        fn()
+        if only is None or fn.__name__[len("build_"):] in only:
+            fn()
 print("DONE")

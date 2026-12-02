@@ -34,11 +34,13 @@ const CARDS: Array[Dictionary] = [
 	# 1차 진화 (Lv 8에 진화 카드만 나옴). 어떤 진화가 나올지는 차체의 evolution_ids가 정합니다.
 	# damage_mult / fire_rate_mult / range_mult: 스탯 배율, fire_rate_cap: 진화 후 연사 상한(선택),
 	# params: 차체의 weapon_params를 덮어쓰는 무기 수치 ("weapon"을 바꾸면 발사 방식 자체가 바뀜), color: 대포 색
+	# model(선택): 진화 전용 외형. {"barrel": assets/models 의 포신 모델 이름, "barrel_spin": 쏘는 동안 포신 회전 속도(rad/s)}
 	# --- 기본 대포
 	{"id": "evo_gatling", "kind": "evolution", "name": "개틀링", "weight": 1.0, "requires": "",
 		"desc": "연사 ×2.5, 공격력 ×0.55\n연사 상한 25발",
 		"damage_mult": 0.55, "fire_rate_mult": 2.5, "fire_rate_cap": 25.0, "color": Color(0.8, 0.78, 0.35),
-		"params": {"weapon": "projectile", "bullet_radius": 3.0}},
+		"params": {"weapon": "projectile", "bullet_radius": 3.0},
+		"model": {"barrel": "cannon_barrel_gatling", "barrel_spin": 22.0}},
 	{"id": "evo_shotgun", "kind": "evolution", "name": "산탄포", "weight": 1.0, "requires": "",
 		"desc": "한 번에 탄 5발을 부채꼴로 발사\n발당 공격력 ×0.7, 사거리 ×0.8",
 		"damage_mult": 0.7, "range_mult": 0.8, "color": Color(0.75, 0.45, 0.4),
