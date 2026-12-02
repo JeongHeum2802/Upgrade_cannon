@@ -877,14 +877,224 @@ def mod_aftershock_icon():
 
 MOD_ICONS.append(("mod_aftershock", mod_aftershock_icon))
 
+# =====================================================================
+# 2026-12 추가: 공용 모듈 3종, 공용 스킬 3종, 대포 전용 스킬 9종
+# 스킬 그림은 런 중 스킬 칸(icon_skill_<키>)과 작업장 연구 칸(icon_ws_<연구 id>)에 같은 그림을 씁니다.
+# =====================================================================
+
+def _bolt_bar(x0, z0, x1, z1, color, w=0.03, y=-0.03, glow=True):
+    """두 점을 잇는 납작한 막대 (번개, 광선 조각)."""
+    mx, mz = (x0 + x1) / 2, (z0 + z1) / 2
+    length = math.hypot(x1 - x0, z1 - z0)
+    ang = math.degrees(math.atan2(x1 - x0, z1 - z0))
+    part("cube", (mx, y, mz), (w, 0.025, length / 2), color, rot=(0, ang, 0), glow=glow, jitter=0.0)
+
+
+def _shell(x, z, s=1.0, rot_y=0.0, color="#3c3c44"):
+    """작은 포탄 하나 (몸통 + 뾰족한 머리)."""
+    a = math.radians(rot_y)
+    part("cyl", (x, 0, z), (0.07 * s, 0.07 * s, 0.1 * s), color, seg=10, rot=(0, rot_y, 0), jitter=0.0)
+    part("cone", (x + math.sin(a) * 0.16 * s, 0, z + math.cos(a) * 0.16 * s), (0.07 * s, 0.07 * s, 0.06 * s), "#a7b0ba",
+         seg=10, depth=2.0, rot=(0, rot_y, 0), jitter=0.0)
+
+
+def mod_corrode_icon():
+    # 녹아내리는 강철 판 + 떨어지는 연두색 산 방울
+    bevel(part("cube", (0, 0, 0.55), (0.36, 0.08, 0.3), "#8f9aa6", rot=(0, 8, 0), jitter=0.05), 0.04)
+    for (x, z) in [(-0.22, 0.72), (0.2, 0.42)]:
+        part("cyl", (x, -0.09, z), (0.07, 0.07, 0.02), "#5f6b78", seg=8, rot=(90, 0, 0), jitter=0.0)
+    for (x, z, s) in [(-0.12, 0.3, 0.09), (0.12, 0.18, 0.07), (-0.02, 0.02, 0.1), (0.25, 0.62, 0.06)]:
+        part("sphere", (x, -0.12, z), (s, s, s * 1.2), "#9be84a", seg=10, rings=6, smooth=True, glow=True, jitter=0.0)
+        part("cone", (x, -0.12, z + s * 1.4), (s * 0.7, s * 0.7, s * 0.8), "#9be84a", seg=8, depth=2.0, glow=True, jitter=0.0)
+    part("cube", (0.0, -0.1, 0.42), (0.3, 0.02, 0.06), "#6fcf3a", rot=(0, -5, 0), glow=True, jitter=0.08)
+
+
+def mod_drone_icon():
+    # 작은 드론 (몸통 + 날개 넷) + 아래로 쏜 미사일
+    part("sphere", (0, 0, 0.62), (0.22, 0.22, 0.11), "#7d8794", seg=14, rings=8, smooth=True, jitter=0.0)
+    part("sphere", (0, -0.1, 0.6), (0.08, 0.05, 0.06), "#36dcff", seg=10, rings=6, smooth=True, glow=True, jitter=0.0)
+    for sx in (-1, 1):
+        part("cube", (sx * 0.3, 0, 0.66), (0.14, 0.03, 0.025), "#3c3c44", jitter=0.0)
+        part("cyl", (sx * 0.45, 0, 0.7), (0.15, 0.15, 0.012), "#bfefff", seg=14, glow=True, jitter=0.0)
+        part("cyl", (sx * 0.45, 0, 0.68), (0.03, 0.03, 0.04), "#3c3c44", seg=8, jitter=0.0)
+    _shell(0.12, 0.05, 1.4, rot_y=165, color="#d8322f")
+    part("cone", (0.16, -0.02, 0.26), (0.06, 0.06, 0.11), "#ffb02e", seg=5, depth=2.0, rot=(0, -15, 0), glow=True, jitter=0.0)
+    for z in (0.36, 0.46):
+        part("sphere", (0.18, -0.04, z), (0.025, 0.02, 0.025), "#fff3d6", seg=6, rings=4, glow=True, jitter=0.0)
+
+
+def mod_static_icon():
+    # 대포 포대(돔) 둘레를 감싸는 전기 고리와 튀는 번개
+    part("sphere", (0, 0, 0.25), (0.3, 0.3, 0.22), "#5f6b78", seg=16, rings=8, smooth=True, jitter=0.0)
+    part("cyl", (0, 0, 0.08), (0.36, 0.36, 0.06), "#3c3c44", seg=16, jitter=0.0)
+    part("torus", (0, 0, 0.3), (0.5, 0.5, 0.5), "#7cc8ff", seg=28, r2=0.06, rot=(75, 0, 0), glow=True)
+    for (x0, z0, x1, z1, x2, z2) in [(-0.3, 0.5, -0.42, 0.72, -0.3, 0.9), (0.3, 0.5, 0.45, 0.68, 0.35, 0.92), (0.0, 0.55, 0.1, 0.78, -0.04, 1.0)]:
+        _bolt_bar(x0, z0, x1, z1, "#e8f6ff")
+        _bolt_bar(x1, z1, x2, z2, "#e8f6ff")
+
+
+MOD_ICONS += [("mod_corrode", mod_corrode_icon), ("mod_drone", mod_drone_icon), ("mod_static", mod_static_icon)]
+
+
+def skill_repair_icon():
+    # 주황 렌치 + 초록 십자
+    part("cube", (0.12, 0, 0.6), (0.11, 0.04, 0.32), "#38c36b", glow=True, jitter=0.0)
+    part("cube", (0.12, 0, 0.6), (0.32, 0.04, 0.11), "#38c36b", glow=True, jitter=0.0)
+    part("cube", (-0.15, -0.08, 0.3), (0.06, 0.03, 0.3), "#ff9a2e", rot=(0, 40, 0), jitter=0.0)
+    t = part("torus", (-0.36, -0.08, 0.05), (0.13, 0.13, 0.13), "#ff9a2e", seg=12, r2=0.35, rot=(90, 0, 0))
+    bm = bmesh.new()
+    bm.from_mesh(t.data)
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.x < -0.5 and v.co.y > -0.2], context="VERTS")
+    bm.to_mesh(t.data)
+    bm.free()
+
+
+def skill_decoy_icon():
+    # 깃대 위에서 깜빡이는 노란 신호등 + 퍼지는 고리
+    part("cyl", (0, 0, 0.1), (0.2, 0.2, 0.06), "#3c3c44", seg=12, jitter=0.0)
+    part("cyl", (0, 0, 0.4), (0.04, 0.04, 0.3), "#8f9aa6", seg=8, jitter=0.0)
+    part("sphere", (0, 0, 0.78), (0.14, 0.14, 0.14), "#ffd23f", seg=12, rings=8, smooth=True, glow=True, jitter=0.0)
+    for i, r in enumerate((0.3, 0.46)):
+        part("torus", (0, 0.02, 0.78), (r, r, r), "#ffe066" if i == 0 else "#ffb02e", seg=24, r2=0.05 / (r * 3), rot=(90, 0, 0), glow=True)
+
+
+def skill_salvage_rush_icon():
+    # 쌓인 고철 톱니 + 위로 솟는 초록 화살표 두 개 (2배)
+    for (x, z, r) in [(-0.22, 0.18, 0.18), (0.14, 0.14, 0.2), (-0.04, 0.38, 0.16)]:
+        part("cyl", (x, 0, z), (r, r, 0.04), "#d6a650", seg=10, rot=(80, 0, x * 40), jitter=0.04)
+        part("cyl", (x, -0.01, z), (r * 0.35, r * 0.35, 0.045), "#8c6a32", seg=8, rot=(80, 0, x * 40), jitter=0.0)
+    for x in (-0.16, 0.2):
+        part("cube", (x, -0.1, 0.62), (0.05, 0.03, 0.14), "#38c36b", glow=True, jitter=0.0)
+        part("cone", (x, -0.1, 0.84), (0.13, 0.04, 0.1), "#38c36b", seg=4, depth=2.0, rot=(0, 0, 45), glow=True, jitter=0.0)
+
+
+def skill_burst_rounds_icon():
+    # 놋쇠 탄 끝에서 터지는 주황 폭발
+    part("cyl", (-0.18, 0, 0.3), (0.12, 0.12, 0.2), "#d6a650", seg=14, rot=(0, 45, 0), smooth=True, jitter=0.0)
+    part("cone", (-0.03, 0, 0.45), (0.12, 0.12, 0.1), "#a7b0ba", seg=14, depth=2.0, rot=(0, 45, 0), jitter=0.0)
+    part("ico", (0.2, -0.05, 0.66), (0.16, 0.16, 0.16), "#ffe066", subdiv=1, glow=True, jitter=0.0)
+    for i in range(8):
+        a = math.radians(i * 45 + 10)
+        part("cone", (0.2 + math.sin(a) * 0.2, -0.04, 0.66 + math.cos(a) * 0.2), (0.07, 0.07, 0.1),
+             "#ff7a1a" if i % 2 else "#ffb02e", seg=5, depth=2.0, rot=(0, i * 45 + 10, 0), glow=True, jitter=0.0)
+
+
+def skill_bullet_storm_icon():
+    # 가운데 포대에서 사방으로 나선을 그리며 나가는 탄
+    part("sphere", (0, 0, 0.5), (0.16, 0.16, 0.16), "#5f6b78", seg=14, rings=8, smooth=True, jitter=0.0)
+    for i in range(10):
+        ang = i * 36
+        a = math.radians(ang)
+        r = 0.28 + 0.02 * i
+        x, z = math.sin(a) * r, 0.5 + math.cos(a) * r
+        part("sphere", (x, -0.04, z), (0.05, 0.05, 0.08), "#ffcf3a", seg=8, rings=6, smooth=True, rot=(0, ang, 0), glow=True, jitter=0.0)
+        part("cube", (x - math.sin(a) * 0.08, -0.03, z - math.cos(a) * 0.08), (0.015, 0.01, 0.06), "#fff3d6", rot=(0, ang, 0), glow=True, jitter=0.0)
+
+
+def skill_snipe_icon():
+    # 빨간 조준 원을 꿰뚫고 지나가는 긴 철갑탄
+    part("torus", (0.1, 0.05, 0.5), (0.32, 0.32, 0.32), "#d8322f", seg=24, r2=0.1, rot=(90, 0, 0), glow=True)
+    for (dx, dz) in [(0.42, 0), (-0.42, 0), (0, 0.42), (0, -0.42)]:
+        part("cube", (0.1 + dx * 0.9, 0.04, 0.5 + dz * 0.9), (0.06 if dx else 0.02, 0.02, 0.02 if dx else 0.06), "#d8322f", glow=True, jitter=0.0)
+    part("cyl", (-0.05, -0.06, 0.5), (0.06, 0.06, 0.38), "#c9d1da", seg=12, rot=(0, 90, 0), smooth=True, jitter=0.0)
+    part("cone", (0.4, -0.06, 0.5), (0.06, 0.06, 0.1), "#f0c254", seg=12, depth=2.0, rot=(0, 90, 0), jitter=0.0)
+    part("cube", (-0.62, -0.05, 0.5), (0.2, 0.01, 0.025), "#fff3d6", glow=True, jitter=0.0)
+
+
+def skill_ramp_lock_icon():
+    # 금색 자물쇠 + 가운데 청록 렌즈
+    bevel(part("cube", (0, 0, 0.32), (0.3, 0.12, 0.24), "#f0c254", jitter=0.0), 0.05, 2)
+    t = part("torus", (0, 0, 0.58), (0.2, 0.2, 0.2), "#a7b0ba", seg=16, r2=0.28, rot=(90, 0, 0))
+    bm = bmesh.new()
+    bm.from_mesh(t.data)
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.y < -0.05], context="VERTS")
+    bm.to_mesh(t.data)
+    bm.free()
+    part("cyl", (0, -0.13, 0.32), (0.11, 0.11, 0.02), "#36dcff", seg=14, rot=(90, 0, 0), glow=True, jitter=0.0)
+    part("cyl", (0, -0.14, 0.32), (0.05, 0.05, 0.02), "#ffffff", seg=10, rot=(90, 0, 0), glow=True, jitter=0.0)
+
+
+def skill_sweep_icon():
+    # 가운데 렌즈에서 나온 광선 + 돌아가는 방향의 청록 호
+    part("cyl", (0, 0, 0.45), (0.14, 0.14, 0.08), "#3c3c44", seg=14, rot=(90, 0, 0), jitter=0.0)
+    part("cyl", (0, -0.06, 0.45), (0.09, 0.09, 0.03), "#36dcff", seg=14, rot=(90, 0, 0), glow=True, jitter=0.0)
+    _bolt_bar(0.0, 0.45, 0.42, 0.85, "#7fe8ff", w=0.05, y=-0.04)
+    _bolt_bar(0.0, 0.45, 0.42, 0.85, "#ffffff", w=0.018, y=-0.07)
+    t = part("torus", (0, 0, 0.45), (0.5, 0.5, 0.5), "#36dcff", seg=32, r2=0.05, rot=(90, 0, 0), glow=True)
+    bm = bmesh.new()
+    bm.from_mesh(t.data)
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.x > 0.05 and v.co.z > -0.05], context="VERTS")
+    bm.to_mesh(t.data)
+    bm.free()
+
+
+def skill_discharge_icon():
+    # 청록 수정 핵에서 사방으로 터지는 하얀 섬광
+    part("ico", (0, 0, 0.5), (0.18, 0.18, 0.24), "#36dcff", subdiv=1, glow=True, jitter=0.0)
+    part("torus", (0, 0.02, 0.5), (0.34, 0.34, 0.34), "#bff6ff", seg=24, r2=0.05, rot=(90, 0, 0), glow=True)
+    for i in range(8):
+        a = math.radians(i * 45)
+        L = 0.48 if i % 2 == 0 else 0.36
+        _bolt_bar(math.sin(a) * 0.22, 0.5 + math.cos(a) * 0.22, math.sin(a) * L, 0.5 + math.cos(a) * L,
+                  "#ffffff" if i % 2 == 0 else "#7fe8ff", w=0.035)
+
+
+def skill_gravity_shell_icon():
+    # 보라색 소용돌이 + 끌려 들어가는 돌 조각
+    part("sphere", (0, 0, 0.5), (0.15, 0.15, 0.15), "#2b1f3a", seg=14, rings=8, smooth=True, jitter=0.0)
+    for i, (r, c) in enumerate([(0.24, "#c58bff"), (0.36, "#8a4fe0"), (0.48, "#c58bff")]):
+        part("torus", (0, 0.02 * i, 0.5), (r, r, r * 0.55), c, seg=26, r2=0.04 / r, rot=(90, 0, 15 * i), glow=True)
+    for (x, z, s) in [(-0.5, 0.82, 0.07), (0.52, 0.22, 0.06), (0.4, 0.86, 0.05), (-0.46, 0.2, 0.06)]:
+        rockify(part("ico", (x, -0.05, z), (s, s, s), "#8f9aa6", subdiv=1, jitter=0.0), 0.02)
+
+
+def skill_creeping_icon():
+    # 아래 포대에서 위로 퍼져 나가는 세 겹 폭발 호
+    part("sphere", (0, 0, 0.05), (0.2, 0.2, 0.14), "#5f6b78", seg=14, rings=6, smooth=True, jitter=0.0)
+    part("cyl", (0, 0, -0.05), (0.25, 0.25, 0.04), "#3c3c44", seg=14, jitter=0.0)
+    for k, (r, n, c) in enumerate([(0.3, 4, "#ffe066"), (0.52, 6, "#ffb02e"), (0.74, 8, "#ff7a1a")]):
+        for j in range(n):
+            a = math.radians(-70 + 140.0 * j / (n - 1))
+            s3 = 0.06 + 0.015 * k
+            part("ico", (math.sin(a) * r, -0.05, 0.05 + math.cos(a) * r), (s3, s3, s3), c, subdiv=1, glow=True, jitter=0.0)
+
+
+def skill_lock_on_icon():
+    # 빨간 조준경 안으로 휘어 떨어지는 포탄
+    part("torus", (0, 0.05, 0.35), (0.3, 0.3, 0.3), "#d8322f", seg=24, r2=0.1, rot=(90, 0, 0), glow=True)
+    part("ico", (0, 0.04, 0.35), (0.05, 0.05, 0.05), "#d8322f", subdiv=1, glow=True, jitter=0.0)
+    for (dx, dz) in [(0.38, 0), (-0.38, 0), (0, 0.38), (0, -0.38)]:
+        part("cube", (dx, 0.04, 0.35 + dz), (0.07 if dx else 0.025, 0.02, 0.025 if dx else 0.07), "#d8322f", glow=True, jitter=0.0)
+    for i, (x, z) in enumerate([(-0.42, 0.95), (-0.25, 1.0), (-0.08, 0.92)]):
+        part("sphere", (x, -0.06, z), (0.025, 0.02, 0.025), "#fff3d6", seg=6, rings=4, glow=True, jitter=0.0)
+    _shell(0.08, 0.72, 1.1, rot_y=160)
+
+
+NEW_SKILL_ICONS = [
+    ("repair", "skill_repair", skill_repair_icon), ("decoy", "skill_decoy", skill_decoy_icon),
+    ("salvage_rush", "skill_salvage_rush", skill_salvage_rush_icon),
+    ("burst_rounds", "basic_skill_burst", skill_burst_rounds_icon), ("bullet_storm", "basic_skill_storm", skill_bullet_storm_icon),
+    ("snipe", "basic_skill_snipe", skill_snipe_icon),
+    ("ramp_lock", "laser_skill_ramp_lock", skill_ramp_lock_icon), ("sweep", "laser_skill_sweep", skill_sweep_icon),
+    ("discharge", "laser_skill_discharge", skill_discharge_icon),
+    ("gravity_shell", "mortar_skill_gravity", skill_gravity_shell_icon), ("creeping", "mortar_skill_creeping", skill_creeping_icon),
+    ("lock_on", "mortar_skill_lock_on", skill_lock_on_icon),
+]
+for key, ws_id, fn in NEW_SKILL_ICONS:
+    SKILL_ICONS.append(("skill_" + key, fn))  # 런 중 스킬 칸
+    WS_ICONS.append(("ws_" + ws_id, fn))      # 작업장 연구 칸 (같은 그림)
+
 ICONS = "--icons" in argv
 reset()
 if ICONS:
     # 실행: blender --background --factory-startup --python tools/blender/build_assets.py -- <모델 폴더> --icons <아이콘 폴더>
     icon_dir = argv[argv.index("--icons") + 1]
     os.makedirs(icon_dir, exist_ok=True)
+    # --only a,b,c 를 주면 그 아이콘만 다시 만듭니다 (예: --only skill_snipe,mod_drone)
+    only = argv[argv.index("--only") + 1].split(",") if "--only" in argv else None
     for nm, fn in [("scrap", scrap_parts), ("core", core_parts), ("chip", chip_parts)] + WS_ICONS + MOD_ICONS + SKILL_ICONS:
-        render_icon(nm, fn, icon_dir)
+        if only is None or nm in only:
+            render_icon(nm, fn, icon_dir)
 else:
     for fn in (build_slime, build_slime_king, build_zombie, build_golem, build_golem_boss, build_mage,
                build_cannon_base, build_cannon_turret, build_cannon_barrel,
