@@ -34,7 +34,6 @@ func _process(_delta: float) -> void:
 			_run._spawn_monster("slime", false, CannonRun.CANNON_POS + Vector2.from_angle(a) * (260.0 + 40.0 * float(i % 2)))
 		if _arg(5, "") != "hud":
 			_run.hud.visible = false
-			_run.view._line_mat.albedo_color = Color(1, 1, 1, 0)
 	if _frames >= 5 and _arg(5, "") != "hud":
 		# 대포 가까이 (매 프레임 다시 놓아 흔들림 없이)
 		_run.view._place_camera(Vector3(0, 0.9, 0), deg_to_rad(float(_arg(2, "200"))), float(_arg(3, "28")), float(_arg(4, "4.5")), 0.0)

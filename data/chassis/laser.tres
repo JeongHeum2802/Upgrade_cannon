@@ -28,3 +28,5 @@ barrel_length = 0.95
 barrel_radius = 0.08
 turret_model = "cannon_turret_laser"
 barrel_model = ""
+muzzle_forward = 0.6
+muzzle_height = 0.3

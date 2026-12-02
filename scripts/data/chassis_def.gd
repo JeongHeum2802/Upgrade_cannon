@@ -40,6 +40,9 @@ const PATHS: Array[String] = [
 ## 포탑 모델의 발광 부품(<이름>_glow)은 대포 색으로 빛납니다.
 @export var turret_model: String = "cannon_turret"
 @export var barrel_model: String = "cannon_barrel"
+## 광선·포구 섬광이 나가는 자리 (포탑 모델 좌표, m). muzzle_forward 가 0 이하면 포신 끝(포신 길이로 계산)
+@export var muzzle_forward: float = 0.0
+@export var muzzle_height: float = 0.1
 
 
 static func all() -> Array[ChassisDef]:
