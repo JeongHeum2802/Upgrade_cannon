@@ -46,7 +46,7 @@ description: Upgrade Cannon에 새 모듈(처치 시 폭발, 화상, 번개처�
 | 명중할 때 | `_apply_on_hit(m, dmg)` | 화염탄, 냉각 코일, 연쇄 번개 |
 | 처치할 때 | `_kill(m, proc)` 안, `_proc_guard = true` 와 `_proc_guard = false` 사이 | 연쇄 폭발, 분열탄, 불길 번짐 |
 | 매 프레임 몬스터마다 | `_update_monsters(dt)` | 화상 피해, 빙결 시간 |
-| 무기 자체를 바꿀 때 (전용 모듈) | `scripts/run/weapons/weapon_*.gd` | 굴절 렌즈 (`weapon_laser.gd` 의 `ramp_max`) |
+| 무기 자체를 바꿀 때 (전용 모듈) | `scripts/run/weapons/weapon_*.gd` | 여진 (`weapon_mortar.gd`) |
 
 주의할 점:
 - **무한 연쇄 막기**: 모듈이 만든 피해로 또 모듈이 터지지 않게 합니다. `_kill` 의 처치 효과는 `_proc_guard` 안에 둡니다. 모듈이 만든 폭발은 `_explode(..., primary=false)` 로 불러 명중 효과가 다시 터지지 않게 합니다. 2차 피해를 `_damage(o, 피해, false, true, true)` 로 주면 처치 효과는 일어나지만 `_proc_guard` 가 막아 줍니다.

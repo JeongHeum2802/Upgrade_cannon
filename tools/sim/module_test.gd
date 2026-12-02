@@ -19,18 +19,16 @@ func _ready() -> void:
 			run.modules = {"mod_fire": 5, "mod_frost": 5, "mod_chain": 5, "mod_split": 5, "mod_explode": 5,
 				"mod_corrode": 5, "mod_drone": 5, "mod_static": 5}
 		elif ch == "laser":
-			run.modules = {"mod_lens": 5}
+			run.modules = {} # 레이저 전용 모듈 없음
 		else:
 			run.modules = {"mod_aftershock": 5}
 		run.debug_spawn_stress(250)
-		# 단단한 적(엘리트 갑각충)도 섞어야 빙결·과집광이 일어남 (약한 적은 한 방에 죽음)
+		# 단단한 적(엘리트 갑각충)도 섞어야 빙결이 일어남 (약한 적은 한 방에 죽음)
 		for i in 30:
 			run._spawn_monster("beetle", true, CannonRun.CANNON_POS + Vector2.from_angle(TAU * i / 30.0) * 600.0)
 		var frozen: int = 0
 		var gen2: int = 0
 		var burning_max: int = 0
-		var overfocus: int = 0
-		var ramp_max_seen: float = 0.0
 		for step in 60 * 25:
 			run.current_offer = []
 			run.cannon_hp = run.get_stat("max_hp")
@@ -45,18 +43,12 @@ func _ready() -> void:
 			for b in run.bullets:
 				if b.split_gen == 2:
 					gen2 += 1
-			if run.laser_overfocus:
-				overfocus += 1
-			var wl: WeaponLaser = run.weapon as WeaponLaser
-			if wl != null:
-				ramp_max_seen = maxf(ramp_max_seen, wl.ramp_t)
-		print("ramp_t 최대 ", ramp_max_seen)
 		print("  대폭발 연쇄 %d회" % run.boom_chain_count)
 		if ch == "mortar":
 			print("  삼중 충격(여진 5단계) %d회" % run.aftershock_triple_count)
 		if ch == "basic":
 			print("  장갑 용해(부식탄 5단계) %d회, 편대 비행(궤도 드론 5단계) 두 번째 드론 발사 %d회, 고압 방전(방전 방벽 5단계) %d회" % [
 				run.corrode_armor_ignored, run.drone_wing_shots, run.static_high_pulses])
-		print("%s: 빙결 시작 %d, 연쇄 분열 파편(스텝 누적) %d, 동시 화상 최대 %d, 과집광 스텝 %d, 처치 %d" % [ch, frozen, gen2, burning_max, overfocus, run.kills])
+		print("%s: 빙결 시작 %d, 연쇄 분열 파편(스텝 누적) %d, 동시 화상 최대 %d, 처치 %d" % [ch, frozen, gen2, burning_max, run.kills])
 		run.queue_free()
 	get_tree().quit()

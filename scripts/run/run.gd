@@ -164,7 +164,6 @@ var bullet_storm_time: float = 0.0 ## 탄막 회전 남은 시간
 var bullet_storm_accum: float = 0.0
 var bullet_storm_angle: float = 0.0
 # 레이저 전용 스킬
-var ramp_lock_time: float = 0.0 ## 공명 유지: 증폭 최대 고정 남은 시간
 var sweep_time: float = 0.0 ## 광선 회전 남은 시간
 var sweep_angle: float = 0.0 ## 광선 회전의 지금 각도 (화면 표시용)
 # 박격포 전용 스킬
@@ -222,7 +221,6 @@ var _boom_depth: int = 0 ## 연쇄 폭발 모듈의 폭발 연쇄 깊이 (0 = �
 var _boom_kill_pos: Vector2 = Vector2.ZERO
 var _boom_killed: bool = false
 var _hit_split_gen: int = 0 ## 지금 피해를 준 탄의 파편 세대 (처치 시 분열 판단용)
-var laser_overfocus: bool = false ## 굴절 렌즈 5단계 과집광 중 (화면에서 광선을 굵게)
 
 var hud: RunHud
 var view: RunView3D
@@ -1338,7 +1336,6 @@ func _update_skills(dt: float) -> void:
 	decoy_time = maxf(0.0, decoy_time - dt)
 	salvage_rush_time = maxf(0.0, salvage_rush_time - dt)
 	burst_rounds_time = maxf(0.0, burst_rounds_time - dt)
-	ramp_lock_time = maxf(0.0, ramp_lock_time - dt)
 	lock_on_time = maxf(0.0, lock_on_time - dt)
 	_update_shell_zone(dt)
 	_update_bullet_storm(dt)
@@ -1372,7 +1369,6 @@ func skill_active_time(s: String) -> float:
 		"salvage_rush": return salvage_rush_time
 		"burst_rounds": return burst_rounds_time
 		"bullet_storm": return bullet_storm_time
-		"ramp_lock": return ramp_lock_time
 		"sweep": return sweep_time
 		"gravity_shell": return gravity_time
 		"lock_on": return lock_on_time
@@ -1447,9 +1443,6 @@ func cast_skill(idx: int, at: Vector2) -> void:
 			vfx.emit(&"muzzle_heavy", CANNON_POS + dir * 2.0, dir, 9.0, Color.WHITE)
 			Audio.play("railgun")
 			_line_damage(CANNON_POS, end, float(roll[0]) * 12.0, bool(roll[1]), true, true, 12.0)
-		"ramp_lock":
-			ramp_lock_time = 8.0
-			Audio.play("overdrive", 0.9)
 		"sweep":
 			sweep_time = SWEEP_TIME
 			sweep_angle = aim_angle
@@ -1459,8 +1452,7 @@ func cast_skill(idx: int, at: Vector2) -> void:
 			if wl == null or wl.primary == null or wl.primary.dead:
 				return # 조사 중인 적이 없으면 쓰지 않음 (재사용 대기 없음)
 			var roll_d: Array = _roll_damage()
-			_explode(wl.primary.pos, area(100.0), float(roll_d[0]) * 6.0 * wl.amplification(), bool(roll_d[1]), false)
-			wl.ramp_t = 0.0
+			_explode(wl.primary.pos, area(100.0), float(roll_d[0]) * 9.0, bool(roll_d[1]), false)
 		"gravity_shell":
 			gravity_time = GRAVITY_TIME
 			gravity_pos = at

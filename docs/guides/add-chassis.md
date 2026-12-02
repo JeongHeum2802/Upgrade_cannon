@@ -24,7 +24,7 @@ description: Upgrade Cannon에 새 대포(차체)를 추가할 때 사용. 차�
 | `display_name`, `description` | 기지 로드아웃 카드에 나오는 이름과 설명 (한국어) |
 | `unlock_id` | 해금 작업장 항목 id. **반드시 `chassis_<id>`** (자동 플레이 봇이 이 이름으로 해금함). `""` 이면 처음부터 열림 |
 | `damage_mult`, `fire_rate_mult`, `range_mult`, `hp_mult` | 기본 스탯 배율 (기본 대포 = 1.0) |
-| `weapon_params` | `"weapon"` 키(발사 방식) + 무기별 수치. projectile: `bullet_speed`, `bullet_radius`, `splash`, `pierce`(추가로 뚫는 수), `pellets`(한 번에 쏘는 탄 수), `spread`(부채꼴 각도, 도), `knockback`(명중 시 밀어내는 거리 px) · laser: `targets`, `ramp_max`, `ramp_time`, `tick`, `pierce`(bool) · beam(즉발 관통, 레일건): `width`(광선 반폭 px, 레이저 관통 광선 진화가 씀) |
+| `weapon_params` | `"weapon"` 키(발사 방식) + 무기별 수치. projectile: `bullet_speed`, `bullet_radius`, `splash`, `pierce`(추가로 뚫는 수), `pellets`(한 번에 쏘는 탄 수), `spread`(부채꼴 각도, 도), `knockback`(명중 시 밀어내는 거리 px) · laser: `targets`, `tick`, `pierce`(bool) · beam(즉발 관통, 레일건): `width`(광선 반폭 px, 레이저 관통 광선 진화가 씀) |
 | `evolution_ids` | 진화 카드 id 3개 |
 | `starting_skill` | Q 칸 기본 스킬 키 (`CardLibrary.SKILL_INFO` 의 키). 지정하지 않으면 `barrage` |
 | `tags` | 무기 성질: `hits`(명중 판정 있음), `projectile`, `beam`, `sustained`, `area`, `pierce`. 카드의 `needs_tags` 와 맞춰 봅니다. 명중 판정이 있으면 `hits` 를 꼭 넣어야 화염탄·냉각·연쇄 번개가 나옵니다 |
@@ -53,7 +53,7 @@ description: Upgrade Cannon에 새 대포(차체)를 추가할 때 사용. 차�
    - 수치 읽기: `param("키", 기본값)` (차체 `weapon_params` + 진화 `params` 덮어쓰기)
    - 화면 광선: 지속 광선은 `get_beams()` 로 (시작, 끝) 쌍을 돌려주면 3D 화면이 그립니다. 순간 이펙트는 `run._add_fx("beam"|"ring"|"bolt", ...)`
    - 소리: `Audio.play("fire")` 등 기존 효과음 (`scripts/autoload/audio.gd` 의 `SFX`)
-4. 이 대포만의 상태를 HUD 에 보여줘야 하면 `scripts/run/run_hud.gd` 에서 `chassis_label` 을 만드는 부분(레이저의 `증폭 ×` 표시)을 따라 합니다.
+4. 이 대포만의 상태를 HUD 에 보여줘야 하면 `scripts/run/run_hud.gd` 에서 `chassis_label` 을 만드는 부분(대포 이름 · 진화 이름 표시)을 따라 합니다.
 
 ## 4. 진화 3종
 
@@ -79,7 +79,7 @@ description: Upgrade Cannon에 새 대포(차체)를 추가할 때 사용. 차�
 ## 6. 전용 카드 3장 이상
 
 `owner: "<id>"` 인 모듈·스킬·특성 카드를 만듭니다. 각각 `docs/guides/add-module.md`, `docs/guides/add-skill.md`, `docs/guides/add-trait.md` 를 따릅니다.
-- `requires: ""` 인 전용 카드는 대포를 해금하면 바로 열립니다 (레이저의 굴절 렌즈).
+- `requires: ""` 인 전용 카드는 대포를 해금하면 바로 열립니다 (박격포의 여진).
 - 연구가 필요한 전용 카드는 작업장 항목에 `"chassis": "chassis_<id>"` 를 적어, 대포 해금 전에는 잠기게 합니다 (레이저의 프리즘 폭주).
 
 ## 7. 해금 항목

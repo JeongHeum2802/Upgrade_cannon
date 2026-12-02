@@ -955,7 +955,7 @@ func _draw_beams() -> void:
 	_beam_im.surface_begin(Mesh.PRIMITIVE_TRIANGLES, _beam_mat)
 	if not beams.is_empty():
 		var lc: Color = run.cannon_color()
-		var boost: float = 3.0 if run.beam_expand_time > 0.0 else (2.0 if run.laser_overfocus else 1.0)
+		var boost: float = 3.0 if run.beam_expand_time > 0.0 else 1.0
 		var flicker: float = 0.9 + 0.1 * sin(_time * 37.0) * sin(_time * 23.0)
 		var w: float = 0.45 * boost * flicker * run.cfg.area_mult
 		# 광선 확장: 판정 폭(run._line_damage 의 반폭 area(22))만큼 몸통이 굵어지고 바깥으로 넓게 번짐

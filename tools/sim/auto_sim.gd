@@ -240,12 +240,12 @@ func _use_skills() -> void:
 				if ts != null and (run.monsters.size() >= 8 or run.phase == CannonRun.Phase.BOSS):
 					run.cast_skill(i, ts.pos)
 			# 레이저 전용
-			"ramp_lock", "sweep":
+			"sweep":
 				if run.monsters.size() >= 15 or run.phase == CannonRun.Phase.BOSS:
 					run.cast_skill(i, CannonRun.CANNON_POS)
 			"discharge":
 				var wl: WeaponLaser = run.weapon as WeaponLaser
-				if wl != null and wl.amplification() >= 1.9 and (run.monsters.size() >= 8 or run.phase == CannonRun.Phase.BOSS):
+				if wl != null and wl.primary != null and (run.monsters.size() >= 8 or run.phase == CannonRun.Phase.BOSS):
 					run.cast_skill(i, CannonRun.CANNON_POS)
 			# 박격포 전용
 			"gravity_shell":

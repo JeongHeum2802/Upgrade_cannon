@@ -1167,16 +1167,8 @@ def mod_explode_icon():
     part("cone", (0.28, -0.02, 0.97), (0.07, 0.07, 0.1), "#ffb02e", seg=5, depth=2.0, glow=True, jitter=0.0)
 
 
-def mod_lens_icon():
-    # 금테 렌즈 + 굴절되는 광선
-    part("cyl", (0, 0, 0.5), (0.34, 0.34, 0.05), "#bff6ff", seg=24, rot=(90, 0, 0), smooth=True, glow=True, jitter=0.0)
-    part("torus", (0, 0, 0.5), (0.36, 0.36, 0.36), "#f0c254", seg=24, r2=0.1, rot=(90, 0, 0))
-    for a in (-25, 0, 25):
-        part("cube", (0.0, -0.08, 0.5), (0.5, 0.01, 0.025), "#36dcff", rot=(0, a, 0), glow=True, jitter=0.0)
-
-
 MOD_ICONS = [("mod_fire", mod_fire_icon), ("mod_frost", mod_frost_icon), ("mod_chain", mod_chain_icon),
-             ("mod_explode", mod_explode_icon), ("mod_lens", mod_lens_icon)]
+             ("mod_explode", mod_explode_icon)]
 
 
 # =====================================================================
@@ -1386,19 +1378,6 @@ def skill_snipe_icon():
     part("cube", (-0.62, -0.05, 0.5), (0.2, 0.01, 0.025), "#fff3d6", glow=True, jitter=0.0)
 
 
-def skill_ramp_lock_icon():
-    # 금색 자물쇠 + 가운데 청록 렌즈
-    bevel(part("cube", (0, 0, 0.32), (0.3, 0.12, 0.24), "#f0c254", jitter=0.0), 0.05, 2)
-    t = part("torus", (0, 0, 0.58), (0.2, 0.2, 0.2), "#a7b0ba", seg=16, r2=0.28, rot=(90, 0, 0))
-    bm = bmesh.new()
-    bm.from_mesh(t.data)
-    bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.y < -0.05], context="VERTS")
-    bm.to_mesh(t.data)
-    bm.free()
-    part("cyl", (0, -0.13, 0.32), (0.11, 0.11, 0.02), "#36dcff", seg=14, rot=(90, 0, 0), glow=True, jitter=0.0)
-    part("cyl", (0, -0.14, 0.32), (0.05, 0.05, 0.02), "#ffffff", seg=10, rot=(90, 0, 0), glow=True, jitter=0.0)
-
-
 def skill_sweep_icon():
     # 가운데 렌즈에서 나온 광선 + 돌아가는 방향의 청록 호
     part("cyl", (0, 0, 0.45), (0.14, 0.14, 0.08), "#3c3c44", seg=14, rot=(90, 0, 0), jitter=0.0)
@@ -1460,7 +1439,7 @@ NEW_SKILL_ICONS = [
     ("salvage_rush", "skill_salvage_rush", skill_salvage_rush_icon),
     ("burst_rounds", "basic_skill_burst", skill_burst_rounds_icon), ("bullet_storm", "basic_skill_storm", skill_bullet_storm_icon),
     ("snipe", "basic_skill_snipe", skill_snipe_icon),
-    ("ramp_lock", "laser_skill_ramp_lock", skill_ramp_lock_icon), ("sweep", "laser_skill_sweep", skill_sweep_icon),
+    ("sweep", "laser_skill_sweep", skill_sweep_icon),
     ("discharge", "laser_skill_discharge", skill_discharge_icon),
     ("gravity_shell", "mortar_skill_gravity", skill_gravity_shell_icon), ("creeping", "mortar_skill_creeping", skill_creeping_icon),
     ("lock_on", "mortar_skill_lock_on", skill_lock_on_icon),

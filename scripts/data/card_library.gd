@@ -59,13 +59,13 @@ const CARDS: Array[Dictionary] = [
 		"params": {"targets": 3},
 		"model": {"turret": "cannon_turret_laser_prism", "muzzle": [0.72, 0.3]}},
 	{"id": "evo_laser_focus", "kind": "evolution", "name": "집광 렌즈", "weight": 1.0, "requires": "",
-		"desc": "증폭 상한 2배 → 4배\n(3초에 걸쳐 상승)\n공격력 ×1.2",
-		"damage_mult": 1.2, "color": Color(1.0, 0.85, 0.4),
-		"params": {"ramp_max": 4.0, "ramp_time": 3.0},
+		"desc": "빛을 한 줄기로 모아\n공격력 ×1.7, 사거리 ×1.15",
+		"damage_mult": 1.7, "range_mult": 1.15, "color": Color(1.0, 0.85, 0.4),
+		"params": {},
 		"model": {"turret": "cannon_turret_laser_focus", "muzzle": [0.68, 0.3]}},
 	{"id": "evo_laser_pierce", "kind": "evolution", "name": "관통 광선", "weight": 1.0, "requires": "",
-		"desc": "레일건: 연사 ×0.3, 공격력 ×2.5\n넓은 광선 한 발을 사거리 끝까지\n쏴서 선 위의 모든 적에게 피해",
-		"damage_mult": 2.5, "fire_rate_mult": 0.3, "color": Color(0.5, 1.0, 0.7),
+		"desc": "레일건: 연사 ×0.3, 공격력 ×1.75\n넓은 광선 한 발을 사거리 끝까지\n쏴서 선 위의 모든 적에게 피해",
+		"damage_mult": 1.75, "fire_rate_mult": 0.3, "color": Color(0.5, 1.0, 0.7),
 		"params": {"weapon": "beam", "width": 30.0},
 		"model": {"turret": "cannon_turret_laser_pierce", "muzzle": [0.9, 0.3]}},
 	# --- 박격포
@@ -110,10 +110,7 @@ const CARDS: Array[Dictionary] = [
 		"desc": "1초마다 대포 주변 반경 110 적에게\n전격 (공격력 30%\n+ 단계당 15%)",
 		"max_bonus": "고압 방전: 반경 110 → 165, 0.7초마다 방전"},
 
-	# --- 대포 전용 모듈 (예시: 레이저). requires "" = 레이저를 해금하면 바로 열리는 기본 전용 카드
-	{"id": "mod_lens", "kind": "module", "name": "굴절 렌즈", "weight": 3.0, "requires": "", "owner": "laser", "tags": ["beam"],
-		"desc": "레이저 증폭 상한 +0.25배\n(단계마다)",
-		"max_bonus": "과집광: 증폭이 최대에 닿으면 광선이 굵어지며 뒤의 적까지 관통"},
+	# --- 대포 전용 모듈. requires "" = 그 대포를 해금하면 바로 열리는 기본 전용 카드
 	# --- 박격포 전용 모듈. 박격포를 해금하면 바로 열림
 	{"id": "mod_aftershock", "kind": "module", "name": "여진", "weight": 3.0, "requires": "", "owner": "mortar", "tags": ["area"],
 		"desc": "착탄 0.5초 뒤 같은 자리 2차 폭발\n(피해 25% + 단계당 10%)",
@@ -143,12 +140,10 @@ const CARDS: Array[Dictionary] = [
 	# --- 대포 전용 스킬 (예시: 레이저). 작업장 연구(laser_skill_prism)가 필요하고, 그 연구는 레이저를 해금해야 열림
 	{"id": "skill_prism_burst", "kind": "skill", "name": "프리즘 폭주", "weight": 2.0, "requires": "laser_skill_prism", "owner": "laser", "tags": ["beam", "buff"],
 		"desc": "6초간 레이저가\n2기를 더 조사 (40초)"},
-	{"id": "skill_ramp_lock", "kind": "skill", "name": "공명 유지", "weight": 2.0, "requires": "laser_skill_ramp_lock", "owner": "laser", "tags": ["beam", "buff"],
-		"desc": "8초간 증폭이 최대로 고정\n대상을 바꿔도 유지 (35초)"},
 	{"id": "skill_sweep", "kind": "skill", "name": "광선 회전", "weight": 2.0, "requires": "laser_skill_sweep", "owner": "laser", "tags": ["beam", "area"],
 		"desc": "2초간 광선이 사거리 끝까지\n두 바퀴 휩쓺\n(지날 때마다 공격력 ×3, 30초)"},
 	{"id": "skill_discharge", "kind": "skill", "name": "과부하 방출", "weight": 2.0, "requires": "laser_skill_discharge", "owner": "laser", "tags": ["beam", "area"],
-		"desc": "조사 중인 적 자리에 폭발\n(반경 100, 공격력 ×6 × 증폭)\n증폭 초기화 (25초)"},
+		"desc": "조사 중인 적 자리에 폭발\n(반경 100, 공격력 ×9, 25초)"},
 
 	# --- 박격포 전용 스킬 (작업장 연구 필요, 박격포 해금 뒤)
 	{"id": "skill_gravity_shell", "kind": "skill", "name": "중력탄", "weight": 2.0, "requires": "mortar_skill_gravity", "owner": "mortar", "tags": ["control", "area"],
@@ -190,7 +185,6 @@ const SKILL_INFO: Dictionary = {
 	"burst_rounds": {"name": "작렬탄", "cooldown": 30.0},
 	"bullet_storm": {"name": "탄막 회전", "cooldown": 30.0},
 	"snipe": {"name": "철갑 저격", "cooldown": 25.0},
-	"ramp_lock": {"name": "공명 유지", "cooldown": 35.0},
 	"sweep": {"name": "광선 회전", "cooldown": 30.0},
 	"discharge": {"name": "과부하 방출", "cooldown": 25.0},
 	"gravity_shell": {"name": "중력탄", "cooldown": 30.0},

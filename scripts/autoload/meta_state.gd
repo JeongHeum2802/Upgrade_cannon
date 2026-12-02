@@ -42,8 +42,6 @@ const WORKSHOP: Array[Dictionary] = [
 	# 대포 전용 연구: chassis = 그 대포의 해금 id. 대포를 해금하기 전에는 살 수 없음
 	{"id": "laser_skill_prism", "branch": "스킬 연구", "chassis": "chassis_laser", "name": "프리즘 폭주", "desc": "레이저 전용 스킬 카드 해금",
 		"max": 1, "costs": [60]},
-	{"id": "laser_skill_ramp_lock", "branch": "스킬 연구", "chassis": "chassis_laser", "name": "공명 유지", "desc": "레이저 전용 스킬 카드 해금",
-		"max": 1, "costs": [60]},
 	{"id": "laser_skill_sweep", "branch": "스킬 연구", "chassis": "chassis_laser", "name": "광선 회전", "desc": "레이저 전용 스킬 카드 해금",
 		"max": 1, "costs": [60]},
 	{"id": "laser_skill_discharge", "branch": "스킬 연구", "chassis": "chassis_laser", "name": "과부하 방출", "desc": "레이저 전용 스킬 카드 해금",
@@ -62,6 +60,8 @@ const WORKSHOP: Array[Dictionary] = [
 
 var chips: int = 0
 var levels: Dictionary = {}
+## 없어진 작업장 항목 id → 단계당 환불 칩 (예전 저장 파일을 불러올 때 돌려줌)
+const REMOVED_WORKSHOP: Dictionary = {"laser_skill_ramp_lock": 60}
 var stats: Dictionary = {"runs": 0, "best_wave": 0, "region_clears": 0, "total_chips": 0}
 var last_result: Dictionary = {}
 var selected_chassis: String = "basic"
@@ -230,6 +230,11 @@ func load_game() -> void:
 		levels = {}
 		for k in (lv as Dictionary).keys():
 			levels[str(k)] = int((lv as Dictionary)[k])
+	# 없어진 연구는 산 칩을 돌려주고 지웁니다
+	for gone in REMOVED_WORKSHOP:
+		if levels.has(gone):
+			chips += int(REMOVED_WORKSHOP[gone]) * int(levels[gone])
+			levels.erase(gone)
 	var st: Variant = data.get("stats", {})
 	if typeof(st) == TYPE_DICTIONARY:
 		for k in (st as Dictionary).keys():
