@@ -173,7 +173,7 @@ var lock_on_time: float = 0.0 ## 표적 추적 남은 시간
 # 공용 모듈 타이머와 시험용 카운터
 var drone_timer: float = 0.0
 var static_timer: float = 0.0
-var drone_wing_shots: int = 0 ## 궤도 드론 5단계(편대 비행) 두 번째 드론 발사 수 (모듈 시험용)
+var drone_wing_shots: int = 0 ## 궤도 드론 5단계(편대 비행)에서 늘어난 5~7번째 드론 발사 수 (모듈 시험용)
 var static_high_pulses: int = 0 ## 방전 방벽 5단계(고압 방전) 방전 수 (모듈 시험용)
 var corrode_armor_ignored: int = 0 ## 부식탄 5단계(장갑 용해)로 방어력을 무시한 피해 수 (모듈 시험용)
 var overheat_time: float = 0.0
@@ -1593,46 +1593,55 @@ func _update_gravity(dt: float) -> void:
 		_explode(gravity_pos, area(100.0), float(roll[0]) * 6.0, bool(roll[1]), false, &"gravity_boom")
 
 
-## 궤도 드론이 지금 있는 자리 (1대 또는 편대 비행 2대)
-func drone_positions() -> Array[Vector2]:
-	var out: Array[Vector2] = []
+## 궤도 드론 수: 단계마다 1대씩 (1~4단계), 5단계(편대 비행)는 7대
+const DRONE_MAX_COUNT: int = 7
+
+
+func drone_count() -> int:
 	var lv: int = module_level("mod_drone")
 	if lv <= 0:
-		return out
-	var n: int = 2 if lv >= CardLibrary.MAX_MODULE_LEVEL else 1
+		return 0
+	return DRONE_MAX_COUNT if lv >= CardLibrary.MAX_MODULE_LEVEL else lv
+
+
+## 궤도 드론이 지금 있는 자리 (대포 둘레에 같은 간격으로)
+func drone_positions() -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	var n: int = drone_count()
 	for i in n:
-		out.append(CANNON_POS + Vector2.from_angle(elapsed * 1.6 + PI * i) * (CANNON_RADIUS + 25.0))
+		out.append(CANNON_POS + Vector2.from_angle(elapsed * 1.6 + TAU * float(i) / float(n)) * (CANNON_RADIUS + 25.0))
 	return out
 
 
-## 궤도 드론 (공용 모듈): 1.5초마다 드론마다 가까운 적에게 미사일 (공격력 ×0.8 + 단계당 ×0.3)
+## 궤도 드론 (공용 모듈): 1.5초마다 드론마다 가까운 적에게 미사일 (드론 1대당 공격력 ×0.8)
+## 드론 수는 drone_count(): 단계당 1대, 5단계 7대. 가까운 적부터 한 대씩 나눠 겨눔
 func _update_drones(dt: float) -> void:
-	var lv: int = module_level("mod_drone")
-	if lv <= 0:
+	var n: int = drone_count()
+	if n <= 0:
 		return
 	drone_timer += dt
 	if drone_timer < 1.5:
 		return
 	drone_timer -= 1.5
 	var rng_px: float = get_stat("range")
-	var targets: Array[Monster] = _find_targets(rng_px, 2)
+	var targets: Array[Monster] = _find_targets(rng_px, n)
 	if targets.is_empty():
 		return
 	var spd: float = 600.0 * cfg.bullet_speed_mult
 	var pos_list: Array[Vector2] = drone_positions()
 	for i in pos_list.size():
-		var t: Monster = targets[mini(i, targets.size() - 1)]
+		var t: Monster = targets[i % targets.size()]
 		var from: Vector2 = pos_list[i]
 		var b: Bullet = Bullet.new()
 		b.pos = from
 		b.vel = (t.pos - from).normalized() * spd
-		b.damage = get_stat("damage") * (0.8 + 0.3 * lv)
+		b.damage = get_stat("damage") * 0.8
 		b.life = (rng_px + 120.0) / spd
 		b.primary = false
 		b.radius = 5.0
 		bullets.append(b)
 		vfx.emit(&"drone_fire", from, b.vel.normalized(), 0.0, Color.WHITE)
-		if i == 1:
+		if i >= 4:
 			drone_wing_shots += 1
 
 
