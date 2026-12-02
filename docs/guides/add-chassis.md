@@ -30,6 +30,7 @@ description: Upgrade Cannon에 새 대포(차체)를 추가할 때 사용. 차�
 | `tags` | 무기 성질: `hits`(명중 판정 있음), `projectile`, `beam`, `sustained`, `area`, `pierce`. 카드의 `needs_tags` 와 맞춰 봅니다. 명중 판정이 있으면 `hits` 를 꼭 넣어야 화염탄·냉각·연쇄 번개가 나옵니다 |
 | `body_color`, `barrel_length`, `barrel_radius` | 외형. 터렛 색조와 포신 크기 (런 화면 `run_view_3d.gd` 와 로드아웃 미리보기 `cannon_preview.gd` 가 읽음) |
 | `turret_model`, `barrel_model` | 포탑·포신 모델 이름 (기본 `cannon_turret`, `cannon_barrel`). 포신을 `""` 로 두면 포탑 모델 하나만 씁니다. 레이저 대포는 `cannon_turret_laser`(떠 있는 결정) + 포신 없음 |
+| `muzzle_forward`, `muzzle_height` | 광선·포구 섬광이 나가는 자리 (포탑 모델 좌표, m). `muzzle_forward` 가 0 이하면 포신 끝. 포신 없는 포탑은 꼭 적습니다 (레이저: 0.6, 0.3). 진화마다 다르면 진화 `model` 에 `"muzzle": [앞, 높이]` |
 
 `.tres` 를 손으로 만들면 `ext_resource` 의 script 경로(`res://scripts/data/chassis_def.gd`)를 그대로 둡니다.
 

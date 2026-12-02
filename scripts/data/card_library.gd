@@ -34,7 +34,8 @@ const CARDS: Array[Dictionary] = [
 	# 1차 진화 (Lv 8에 진화 카드만 나옴). 어떤 진화가 나올지는 차체의 evolution_ids가 정합니다.
 	# damage_mult / fire_rate_mult / range_mult: 스탯 배율, fire_rate_cap: 진화 후 연사 상한(선택),
 	# params: 차체의 weapon_params를 덮어쓰는 무기 수치 ("weapon"을 바꾸면 발사 방식 자체가 바뀜), color: 대포 색
-	# model(선택): 진화 전용 외형. {"barrel": assets/models 의 포신 모델 이름, "barrel_spin": 쏘는 동안 포신 회전 속도(rad/s)}
+	# model(선택): 진화 전용 외형. {"turret": 포탑 모델, "barrel": 포신 모델, "barrel_spin": 쏘는 동안 포신 회전 속도(rad/s),
+	#   "muzzle": [앞, 높이] 광선·섬광이 나가는 자리(포탑 모델 좌표)}
 	# --- 기본 대포
 	{"id": "evo_gatling", "kind": "evolution", "name": "개틀링", "weight": 1.0, "requires": "",
 		"desc": "연사 ×2.5, 공격력 ×0.55\n연사 상한 25발",
@@ -56,17 +57,17 @@ const CARDS: Array[Dictionary] = [
 		"desc": "레이저가 3갈래로 갈라져\n동시에 3기를 조사\n공격력 ×0.7",
 		"damage_mult": 0.7, "color": Color(0.85, 0.6, 1.0),
 		"params": {"targets": 3},
-		"model": {"turret": "cannon_turret_laser_prism"}},
+		"model": {"turret": "cannon_turret_laser_prism", "muzzle": [0.72, 0.3]}},
 	{"id": "evo_laser_focus", "kind": "evolution", "name": "집광 렌즈", "weight": 1.0, "requires": "",
 		"desc": "증폭 상한 2배 → 4배\n(3초에 걸쳐 상승)\n공격력 ×1.2",
 		"damage_mult": 1.2, "color": Color(1.0, 0.85, 0.4),
 		"params": {"ramp_max": 4.0, "ramp_time": 3.0},
-		"model": {"turret": "cannon_turret_laser_focus"}},
+		"model": {"turret": "cannon_turret_laser_focus", "muzzle": [0.68, 0.3]}},
 	{"id": "evo_laser_pierce", "kind": "evolution", "name": "관통 광선", "weight": 1.0, "requires": "",
 		"desc": "레일건: 연사 ×0.3, 공격력 ×2.5\n넓은 광선 한 발을 사거리 끝까지\n쏴서 선 위의 모든 적에게 피해",
 		"damage_mult": 2.5, "fire_rate_mult": 0.3, "color": Color(0.5, 1.0, 0.7),
 		"params": {"weapon": "beam", "width": 30.0},
-		"model": {"turret": "cannon_turret_laser_pierce"}},
+		"model": {"turret": "cannon_turret_laser_pierce", "muzzle": [0.9, 0.3]}},
 	# --- 박격포
 	{"id": "evo_mortar_heavy", "kind": "evolution", "name": "중박격포", "weight": 1.0, "requires": "",
 		"desc": "공격력 ×1.5, 연사 ×0.6\n폭발 반경 50 → 80",

@@ -61,6 +61,8 @@ var _barrel_mat: StandardMaterial3D
 var _glow_mat: StandardMaterial3D ## 포탑 발광 부품 (대포 색으로 빛남)
 var _head: MeshInstance3D
 var _head_default: Mesh ## 차체 기본 포탑
+var _muzzle_fwd: float = 0.0 ## 포구 위치 (포탑 모델 좌표). 진화 model.muzzle 로 바뀜
+var _muzzle_h: float = 0.1
 var _barrel_default: Mesh ## 차체 기본 포신 (진화 전용 모델이 없을 때)
 var _shown_evolution: String = "" ## 지금 화면에 붙은 포신이 어느 진화 것인지
 var _barrel_spin: float = 0.0 ## 진화 모델의 최대 회전 속도 (rad/s, 0 = 돌지 않음)
@@ -437,6 +439,7 @@ func _build_cannon() -> void:
 	_barrel = barrel
 	_barrel_rest = barrel.position
 	_barrel_default = barrel_mesh
+	_set_muzzle({})
 
 
 ## 진화 카드의 "model" 항목으로 포탑·포신 모델을 바꿉니다.
@@ -447,6 +450,7 @@ func _apply_evolution_model() -> void:
 	_shown_evolution = run.evolution
 	var model: Dictionary = run.evolution_def.get("model", {})
 	_barrel_spin = float(model.get("barrel_spin", 0.0))
+	_set_muzzle(model)
 	var mesh: Mesh = _barrel_default
 	if model.has("barrel"):
 		if String(model["barrel"]) == "":
@@ -621,15 +625,26 @@ func _unshaded_vertex_mat() -> StandardMaterial3D:
 # 타격감: 포신 반동, 화면 흔들림, 빛 번짐 (RunVfx3D 가 부름)
 # =====================================================================
 
+## 포구 위치: 차체 muzzle_forward/height, 진화 model.muzzle = [앞, 높이] 가 있으면 그것 (포탑 모델 좌표)
+func _set_muzzle(model: Dictionary) -> void:
+	var fwd: float = run.chassis.muzzle_forward
+	if fwd <= 0.0:
+		fwd = TURRET_MODEL_R * 0.6 + run.chassis.barrel_length * 0.9
+	_muzzle_fwd = fwd
+	_muzzle_h = run.chassis.muzzle_height
+	if model.has("muzzle"):
+		_muzzle_fwd = float(model["muzzle"][0])
+		_muzzle_h = float(model["muzzle"][1])
+
+
 ## 포구 끝까지의 거리 (m, 대포 중심에서 수평으로)
 func muzzle_dist() -> float:
-	var blen: float = run.chassis.barrel_length
-	return (TURRET_MODEL_R * 0.6 + blen * 0.9) * CANNON_VIS
+	return _muzzle_fwd * CANNON_VIS
 
 
 ## 포구 끝의 3D 위치. dir 은 수평 단위 벡터 (시뮬레이션 x → 3D x, y → 3D z)
 func muzzle_world(dir: Vector3) -> Vector3:
-	return dir * muzzle_dist() + Vector3(0.0, _turret.position.y + 0.1 * CANNON_VIS, 0.0)
+	return dir * muzzle_dist() + Vector3(0.0, _turret.position.y + _muzzle_h * CANNON_VIS, 0.0)
 
 
 func recoil(amount: float) -> void:
@@ -955,8 +970,12 @@ func _ring(center: Vector2, radius_px: float, width: float, col: Color, seg: int
 
 func _line(a2: Vector2, b2: Vector2, width: float, col: Color, y: float) -> void:
 	_im.surface_set_color(col)
-	var a: Vector3 = to_world(a2, y)
 	var b: Vector3 = to_world(b2, y)
+	var a: Vector3 = to_world(a2, y)
+	# 대포에서 나가는 선(광선, 레일건)은 포탑이 겨눈 쪽 포구(레이저는 떠 있는 결정 앞)에서 시작.
+	# 프리즘처럼 여러 갈래로 쏴도 모두 포구 한 점에서 갈라져 나갑니다.
+	if a2.distance_to(CannonRun.CANNON_POS) < 4.0 and _turret != null:
+		a = muzzle_world(Vector3(cos(run.aim_angle), 0.0, sin(run.aim_angle)))
 	var d: Vector3 = b - a
 	if d.length_squared() < 0.000001:
 		return
