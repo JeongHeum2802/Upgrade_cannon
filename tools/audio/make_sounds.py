@@ -222,7 +222,7 @@ def make_sfx():
     d = 0.45
     sfx("pickup_core", mix(*[at(bell(f, 0.3, 0.12), i * 0.06, d) for i, f in enumerate([1046, 1568, 2093])]), 0.55)
 
-    # 강화 구매, 카드 화면 열림, 카드 선택은 make_ui_weighty() 에서 만듭니다.
+    # 강화 구매, 카드 화면 열림, 카드 선택은 make_ui_clean() 에서 만듭니다.
     # 다른 소리가 예전과 똑같이 나오도록, 예전 소리가 쓰던 난수 자리만 그대로 비워 둡니다.
     rng.uniform(-1, 1, int(0.5 * SR))  # 예전 level_up 의 잔향
     rng.uniform(-1, 1, int(0.4 * SR))  # 예전 card_pick 의 휙
@@ -287,90 +287,59 @@ def make_sfx():
 
 
 # ---------------------------------------------------------------------
-# 강화·카드 UI 소리 (묵직한 버전). 전용 난수를 써서 다른 소리에 영향이 없습니다.
+# 강화·카드 UI 소리 (깔끔한 버전: 음정, 화음, 울림 없이 짧은 질감만).
+# 전용 난수를 써서 다른 소리에 영향이 없습니다.
 # ---------------------------------------------------------------------
 
-def make_ui_weighty():
+def make_ui_clean():
     r = np.random.default_rng(2802)
 
     def rnoise(dur):
         return r.uniform(-1, 1, int(dur * SR))
 
-    def rverb(x, size=0.6, wet=0.25, tone=4500):
-        n = int(size * SR)
-        ir = r.uniform(-1, 1, n) * np.exp(-np.arange(n) / (n / 5))
-        ir = filt(ir, "low", tone)
-        ir /= np.sqrt(np.sum(ir ** 2))
-        y = fftconvolve(x, ir)[: len(x) + n]
-        out = np.zeros(len(y))
-        out[: len(x)] += x
-        return out * (1 - wet) + y * wet
-
-    def clang(freq, dur, decay):
-        """낮은 쇳소리: 배음이 정수배가 아니라서 종소리보다 금속판 느낌"""
-        t = t_axis(dur)
-        out = np.zeros_like(t)
-        for ratio, amp, dk in [(1.0, 1.0, 1.0), (2.76, 0.45, 0.55), (5.40, 0.22, 0.35), (8.93, 0.1, 0.2)]:
-            out += amp * np.sin(2 * np.pi * freq * ratio * t) * np.exp(-t / (decay * dk))
-        return fade_out(out * env_exp(len(t), 10, 0.001), 0.06)
-
-    def brass(notes, dur, attack=0.03, open_t=0.12, cutoff=(500, 2600)):
-        """살짝 어긋난 톱니파 화음을 저역 통과로 감싼 금관 느낌. 필터가 열렸다 닫힙니다."""
-        t = t_axis(dur)
-        x = np.zeros_like(t)
-        for n in notes:
-            f = note_hz(n)
-            for det in (0.996, 1.0, 1.004):
-                x += saw(np.cumsum(np.full(len(t), f * det)) / SR)
-        # 시간에 따라 바뀌는 차단 주파수: 작은 블록 단위로 근사
-        lo, hi = cutoff
-        cut = lo + (hi - lo) * np.minimum(1, t / open_t) * np.exp(-np.maximum(0, t - open_t) / 0.35)
-        out = np.zeros_like(x)
+    def swish(dur, f_lo, f_hi, peak_at=0.45, grain=0.35):
+        """카드가 스치는 '스윽': 대역이 위로 쓸려 올라가는 잡음 + 종이결 같은 잔떨림"""
+        n = int(dur * SR)
+        t = np.arange(n) / n
+        x = rnoise(dur)
+        # 대역 중심을 작은 블록 단위로 옮기며 걸러서 '쓸리는' 느낌을 냅니다
+        out = np.zeros(n)
         blk = 256
         zi = None
-        for i in range(0, len(x), blk):
-            fc = float(np.mean(cut[i:i + blk]))
-            sos = butter(2, fc / (SR / 2), btype="low", output="sos")
+        for i in range(0, n, blk):
+            c = f_lo + (f_hi - f_lo) * float(np.mean(t[i:i + blk]))
+            sos = butter(2, [c * 0.55 / (SR / 2), min(c * 1.8, SR / 2 - 100) / (SR / 2)], btype="band", output="sos")
             if zi is None:
                 zi = np.zeros((sos.shape[0], 2))
             out[i:i + blk], zi = sosfilt(sos, x[i:i + blk], zi=zi)
-        e = np.minimum(1, t / attack) * np.exp(-t / (dur * 0.45))
-        return fade_out(out * e / (len(notes) * 3), 0.15)
+        # 올라갔다 내려가는 부드러운 모양 (앞은 빠르게, 뒤는 천천히)
+        e = np.where(t < peak_at, np.sin(0.5 * np.pi * t / peak_at) ** 2, np.cos(0.5 * np.pi * (t - peak_at) / (1 - peak_at)) ** 2)
+        g = filt(np.abs(rnoise(dur)), "low", 90)
+        g = 1 - grain + grain * g / (np.max(g) + 1e-9)
+        return out * e * g
 
-    def glue(x, drive):
-        """부드러운 포화: 순간 튀는 봉우리를 눌러서 같은 최대 음량에서 더 꽉 차게 들립니다"""
-        x = x / np.max(np.abs(x))
-        return np.tanh(drive * x)
+    def tap(dur=0.09, body=180, click_band=(2000, 6000)):
+        """짧고 마른 '탁': 아주 짧은 잡음 + 금방 사라지는 낮은 몸통"""
+        n = int(dur * SR)
+        click = filt(rnoise(dur), "band", click_band) * env_exp(n, 0.004, 0.0003)
+        thump = sweep(body * 1.6, body, dur, 6) * env_exp(n, 0.018, 0.0005)
+        return fade_out(mix(click * 0.8, thump), 0.02)
 
-    # 강화 구매: 기계 장치가 한 칸 '철컥' 맞물리는 소리 (연속으로 사도 거슬리지 않게 짧게)
-    d = 0.26
-    n = int(d * SR)
-    latch = filt(rnoise(d), "band", (1800, 6500)) * env_exp(n, 0.006, 0.0005)
-    latch2 = at(filt(rnoise(0.05), "band", (1200, 4500)) * env_exp(int(0.05 * SR), 0.008, 0.0005), 0.028, d)
-    thunk = sweep(150, 62, d, 5) * env_exp(n, 0.05, 0.001)
-    ring = clang(196, d, 0.09)  # G3 금속판 울림
-    sfx("upgrade", glue(mix(latch * 0.55, latch2 * 0.35, thunk * 1.0, ring * 0.32), 3.0), 0.8)
+    def even(x, drive):
+        """튀는 봉우리만 살짝 눌러 같은 최대 음량에서 또렷하게 들리게 합니다"""
+        return np.tanh(drive * x / np.max(np.abs(x)))
 
-    # 카드 화면 열림: 낮은 타격 + 금관 화음이 부풀었다 가라앉음 (D 서스2 → 웅장하지만 귀엽지 않게)
-    d = 1.5
-    n = int(d * SR)
-    boom = sweep(95, 38, d, 4) * env_exp(n, 0.28, 0.002)
-    hit = filt(rnoise(d), "low", 1400) * env_exp(n, 0.05, 0.001)
-    chord = at(brass([38, 45, 50, 52, 57], 1.3, 0.025, 0.14, (350, 2400)), 0.015, d)
-    shimmer = at(mix(clang(587.3, 1.0, 0.35) * 0.12, clang(880, 0.9, 0.3) * 0.08), 0.03, d)
-    x = mix(boom * 0.9, hit * 0.5, chord * 1.6, shimmer)
-    sfx("level_up", glue(rverb(x, 1.1, 0.28)[:n], 2.5), 0.85)
+    # 강화 구매: 단단한 '탁' 한 번
+    sfx("upgrade", even(tap(0.09, 190, (1800, 5500)), 2.0), 0.75)
 
-    # 카드 선택: 카드를 탁 내려놓는 소리 (짧은 바람 + 묵직한 도장 + 낮은 쇳울림)
-    d = 0.45
-    n = int(d * SR)
-    tt = t_axis(d)
-    swish = filt(rnoise(d), "band", (500, 2800)) * np.sin(np.pi * np.clip(tt / 0.1, 0, 1)) * (tt < 0.1) * 0.45
-    stamp_t = 0.085
-    stamp = at(sweep(170, 55, 0.3, 5) * env_exp(int(0.3 * SR), 0.06, 0.001), stamp_t, d)
-    snap = at(filt(rnoise(0.04), "band", (1500, 5000)) * env_exp(int(0.04 * SR), 0.005, 0.0005), stamp_t, d)
-    tone = at(clang(293.7, 0.35, 0.12) * 0.28, stamp_t, d)  # D4
-    sfx("card_pick", glue(rverb(mix(swish, stamp, snap * 0.6, tone), 0.5, 0.15)[:n], 2.0), 0.8)
+    # 카드 화면 열림: 카드가 손끝에서 '스윽' 미끄러져 나오고, 뒤따라 한 장이 가볍게 스침
+    d = 0.42
+    x = mix(at(swish(0.28, 1400, 5200, 0.35), 0.0, d), at(swish(0.2, 1800, 5500, 0.3) * 0.45, 0.17, d))
+    sfx("level_up", even(filt(x, "low", 7000), 1.8), 0.75)
+
+    # 카드 선택: 짧게 '슥' 하고 내려놓는 '탁'
+    d = 0.19
+    sfx("card_pick", even(mix(at(swish(0.1, 1500, 4500, 0.6), 0.0, d), at(tap(0.1, 160, (1500, 4500)) * 0.9, 0.085, d)), 1.8), 0.75)
 
 
 # ---------------------------------------------------------------------
@@ -526,6 +495,6 @@ def make_region2():
 
 if __name__ == "__main__":
     make_sfx()
-    make_ui_weighty()
+    make_ui_clean()
     make_music()
     make_region2()
