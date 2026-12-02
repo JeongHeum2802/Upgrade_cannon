@@ -89,6 +89,9 @@ var _quality: int = 2
 var _mult: float = 1.0
 ## 한 프레임에 새로 만드는 이펙트 수 상한 (후반 무리에서 수백 번의 명중·처치가 몰려도 프레임이 버티게).
 ## 상한을 넘은 사건은 이펙트 없이 지나갑니다. 품질 배율(_mult)을 곱해 씁니다.
+## 연쇄 폭발 모듈 폭발 한 번의 화면 흔들림, 그리고 연쇄로 쌓여도 넘지 않는 상한 (흔들림 세기 0 ~ 1)
+const CHAIN_SHAKE: float = 0.2
+const CHAIN_SHAKE_CAP: float = 0.35
 const BUDGET: Dictionary = {&"muzzle": 3, &"hit": 10, &"kill": 6, &"explode": 4, &"rail": 2}
 var _budget: Dictionary = {}
 
@@ -226,7 +229,7 @@ func _make_icosa() -> Mesh:
 func on_event(kind: StringName, pos: Vector2, dir: Vector2, size: float, color: Color) -> void:
 	if not view.is_processing():
 		return # 헤드리스 봇 시뮬레이션: 그리지 않음
-	var group: StringName = &"hit" if kind == &"hit_crit" else (&"muzzle" if kind == &"muzzle_heavy" else kind)
+	var group: StringName = &"hit" if kind == &"hit_crit" else (&"muzzle" if kind == &"muzzle_heavy" else (&"explode" if kind == &"explode_chain" else kind))
 	var left: int = int(_budget.get(group, 0))
 	if left <= 0:
 		return
@@ -238,6 +241,7 @@ func on_event(kind: StringName, pos: Vector2, dir: Vector2, size: float, color: 
 		&"hit_crit": _hit(pos, dir, size, true)
 		&"kill": _kill(pos, size, color)
 		&"explode": _explode(pos, size, color)
+		&"explode_chain": _explode(pos, size, color, true)
 		&"rail": _rail(pos, dir, size, color)
 
 
@@ -376,7 +380,8 @@ func _kill(pos2: Vector2, radius_px: float, col: Color) -> void:
 		_explode(pos2, radius_px * 1.4, Color())
 
 
-func _explode(pos2: Vector2, radius_px: float, _col: Color) -> void:
+## chain: 연쇄 폭발 모듈의 폭발. 자주·연달아 터지므로 화면 흔들림을 약하게 하고 쌓이는 상한을 둠
+func _explode(pos2: Vector2, radius_px: float, _col: Color, chain: bool = false) -> void:
 	var r: float = maxf(0.4, radius_px * PX)
 	var g: Vector3 = view.to_world(pos2, 0.0)
 	_spawn(_floor_flash, g + Vector3(0, 0.06, 0), Vector3.ZERO, 0.2, r * 1.2, r * 2.4, Color(1.0, 0.7, 0.35, 1.0), Color(1.0, 0.4, 0.1, 0.0), Vector3(rng.randf() * TAU, 0, 0))
@@ -409,7 +414,10 @@ func _explode(pos2: Vector2, radius_px: float, _col: Color) -> void:
 		_boom_light.light_energy = 6.0
 		_boom_light.omni_range = r * 3.5
 		_boom_light.visible = true
-	view.shake(clampf(r * 0.12, 0.15, 0.6))
+	if chain:
+		view.shake_capped(CHAIN_SHAKE, CHAIN_SHAKE_CAP)
+	else:
+		view.shake(clampf(r * 0.12, 0.15, 0.6))
 
 
 # =====================================================================

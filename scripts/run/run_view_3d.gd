@@ -671,6 +671,12 @@ func shake(amount: float) -> void:
 	_shake = minf(1.0, _shake + amount)
 
 
+## 흔들림을 더하되 cap 까지만 쌓음 (이미 더 세게 흔들리는 중이면 그대로 둠)
+func shake_capped(amount: float, cap: float) -> void:
+	if _shake < cap:
+		_shake = minf(cap, _shake + amount)
+
+
 func _apply_glow() -> void:
 	if _env != null:
 		_env.glow_enabled = Settings.quality >= 1
