@@ -89,11 +89,11 @@ var _quality: int = 2
 var _mult: float = 1.0
 ## 한 프레임에 새로 만드는 이펙트 수 상한 (후반 무리에서 수백 번의 명중·처치가 몰려도 프레임이 버티게).
 ## 상한을 넘은 사건은 이펙트 없이 지나갑니다. 품질 배율(_mult)을 곱해 씁니다.
+const BUDGET: Dictionary = {&"muzzle": 3, &"hit": 10, &"kill": 6, &"explode": 4, &"rail": 2}
+var _budget: Dictionary = {}
 ## 연쇄 폭발 모듈 폭발 한 번의 화면 흔들림, 그리고 연쇄로 쌓여도 넘지 않는 상한 (흔들림 세기 0 ~ 1)
 const CHAIN_SHAKE: float = 0.2
 const CHAIN_SHAKE_CAP: float = 0.35
-const BUDGET: Dictionary = {&"muzzle": 3, &"hit": 10, &"kill": 6, &"explode": 4, &"rail": 2}
-var _budget: Dictionary = {}
 
 
 func _ready() -> void:
