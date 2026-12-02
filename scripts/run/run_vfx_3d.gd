@@ -238,7 +238,7 @@ func on_event(kind: StringName, pos: Vector2, dir: Vector2, size: float, color: 
 		&"hit_crit": _hit(pos, dir, size, true)
 		&"kill": _kill(pos, size, color)
 		&"explode": _explode(pos, size, color)
-		&"rail": _rail(dir, color)
+		&"rail": _rail(pos, dir, size, color)
 
 
 func _count(n: int) -> int:
@@ -289,18 +289,49 @@ func _muzzle(dir2: Vector2, heavy: bool) -> void:
 	view.recoil(1.0 if not heavy else 1.4)
 
 
-## 레일건 발사: 포구 섬광 + 화면 흔들림 (광선 자체는 RunView3D 가 fx "rail" 로 그림)
-func _rail(dir2: Vector2, color: Color) -> void:
+## 지속 레이저 한 줄기의 파티클 (RunView3D._draw_beams 가 매 프레임 부름).
+## 결정 앞 충전 빛, 명중점 빛과 튀는 불꽃, 광선을 따라 떠오르는 반짝이. dt 가 0(멈춤)이면 새로 만들지 않습니다.
+var _laser_acc: float = 0.0
+func laser_beam(a: Vector3, b: Vector3, color: Color, boost: float, dt: float) -> void:
+	if dt <= 0.0:
+		return
+	var hot: Color = color.lightened(0.55)
+	var fade: Color = Color(color.r, color.g, color.b, 0.0)
+	var pulse: float = 0.85 + 0.15 * sin(Time.get_ticks_msec() * 0.02)
+	_spawn(_dot, a, Vector3.ZERO, 0.06, 0.45 * pulse * boost, 0.38 * boost, Color(hot.r, hot.g, hot.b, 0.9), fade)
+	_spawn(_dot, b, Vector3.ZERO, 0.06, 0.55 * pulse * boost, 0.45 * boost, Color(hot.r, hot.g, hot.b, 0.85), fade)
+	_laser_acc += dt * 36.0 * _mult
+	while _laser_acc >= 1.0:
+		_laser_acc -= 1.0
+		var v: Vector3 = (_rand_unit() + Vector3(0, 0.7, 0)).normalized() * rng.randf_range(4.0, 9.0)
+		_spawn(_streak, b, v, rng.randf_range(0.15, 0.3), 0.07, 0.03, hot, fade, Vector3.ZERO, 0.03)
+		var p: Vector3 = a.lerp(b, rng.randf())
+		_spawn(_dot, p + _rand_unit() * 0.1, Vector3(0, rng.randf_range(0.4, 1.0), 0) + _rand_unit() * 0.25,
+				rng.randf_range(0.3, 0.6), 0.16, 0.0, Color(hot.r, hot.g, hot.b, 0.9), fade)
+
+
+## 레일건 발사: 포구 섬광, 바닥 충격파, 광선을 따라 흩어지는 잔광, 화면 흔들림 (광선 띠는 RunView3D 가 그림)
+func _rail(pos2: Vector2, dir2: Vector2, half_w: float, color: Color) -> void:
 	var d: Vector3 = Vector3(dir2.x, 0.0, dir2.y).normalized()
 	var tip: Vector3 = view.muzzle_world(d)
 	var hot: Color = color.lightened(0.5)
 	var fade: Color = Color(color.r, color.g, color.b, 0.0)
-	_spawn(_star, tip, Vector3.ZERO, 0.12, 2.6, 1.6, hot, fade)
-	_spawn(_dot, tip, Vector3.ZERO, 0.16, 2.2, 1.2, Color(1, 1, 1, 0.95), fade)
+	_spawn(_star, tip, Vector3.ZERO, 0.14, 1.7, 1.0, hot, fade)
+	_spawn(_dot, tip, Vector3.ZERO, 0.2, 1.3, 0.7, Color(1, 1, 1, 0.8), fade)
+	# 바닥에 퍼지는 충격파
+	_spawn(_floor_flash, Vector3(tip.x, 0.07, tip.z), Vector3.ZERO, 0.4, 0.6, 5.0, Color(hot.r, hot.g, hot.b, 0.9), fade, Vector3(rng.randf() * TAU, 0, 0))
 	var side: Vector3 = Vector3(-d.z, 0.0, d.x)
 	for i in _count(10):
 		var v: Vector3 = (side * rng.randf_range(-1.0, 1.0) + d * rng.randf_range(0.1, 0.6) + Vector3(0, rng.randf_range(0.0, 0.4), 0)).normalized() * rng.randf_range(8.0, 16.0)
 		_spawn(_streak, tip + d * 0.3, v, rng.randf_range(0.12, 0.22), 0.08, 0.04, hot, fade, Vector3.ZERO, 0.02)
+	# 광선 길을 따라 남는 잔광: 옆으로 번지며 떠오르다 사라짐
+	var far: Vector3 = view.to_world(pos2 + dir2 * run.get_stat("range"), 0.55)
+	var hw: float = half_w * PX
+	for i in _count(28):
+		var p: Vector3 = tip.lerp(far, rng.randf())
+		var s: float = rng.randf_range(-1.0, 1.0)
+		var v: Vector3 = side * s * rng.randf_range(0.5, 2.0) + Vector3(0, rng.randf_range(0.3, 1.2), 0)
+		_spawn(_dot, p + side * s * hw * 0.6, v, rng.randf_range(0.4, 0.8), rng.randf_range(0.2, 0.38), 0.0, Color(hot.r, hot.g, hot.b, 0.6), fade)
 	if _quality >= 2:
 		_muzzle_light.position = tip + Vector3(0, 0.3, 0)
 		_muzzle_light.light_color = hot

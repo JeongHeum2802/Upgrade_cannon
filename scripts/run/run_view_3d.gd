@@ -14,6 +14,7 @@ const MAX_BOSSES: int = 8
 const MODEL_DIR: String = "res://assets/models/"
 const MONSTER_SHADER: Shader = preload("res://assets/shaders/monster.gdshader")
 const TINT_SHADER: Shader = preload("res://assets/shaders/tinted.gdshader")
+const BEAM_SHADER: Shader = preload("res://assets/shaders/vfx_beam.gdshader")
 ## 시뮬레이션 몬스터 종류(보스는 boss id) → 모델 파일, 움직임
 const MONSTER_MODELS: Dictionary = {
 	"slime": "slime", "runner": "zombie", "beetle": "golem", "bomber": "mage",
@@ -48,6 +49,9 @@ var _pickup_mm: MultiMesh ## 고철
 var _core_mm: MultiMesh
 var _im: ImmediateMesh
 var _line_mat: StandardMaterial3D
+var _beam_im: ImmediateMesh ## 레이저·레일건 광선 띠 (전용 셰이더, 가산 발광)
+var _beam_mat: ShaderMaterial
+var _fx_dt: float = 0.0
 var _turret: Node3D
 var _body_mat: ShaderMaterial
 var _overlay: Control
@@ -152,6 +156,13 @@ func _ready() -> void:
 	add_child(mi)
 	_line_mat = _unshaded_vertex_mat()
 	_line_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_beam_im = ImmediateMesh.new()
+	var bmi: MeshInstance3D = MeshInstance3D.new()
+	bmi.mesh = _beam_im
+	bmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(bmi)
+	_beam_mat = ShaderMaterial.new()
+	_beam_mat.shader = BEAM_SHADER
 
 	# 체력 바와 피해 숫자는 3D 위치를 화면 좌표로 바꿔 2D로 그립니다 (HUD 아래 층).
 	var layer: CanvasLayer = CanvasLayer.new()
@@ -715,6 +726,7 @@ func _process(delta: float) -> void:
 		fx_dt = 0.0
 	_update_boss_intro()
 	_update_feedback(delta, fx_dt)
+	_fx_dt = fx_dt
 	_vfx.update(fx_dt)
 	_update_cannon()
 	_update_monsters()
@@ -887,20 +899,10 @@ func _update_ground_marks() -> void:
 			"bolt":
 				_line(f.pos, f.to, 0.05 * run.cfg.area_mult, c, 0.35)
 			"rail":
-				# 레일건: 넓은 빛 기둥이 가늘어지며 사라짐 (radius = 판정 반폭 px)
-				var w: float = f.radius * 2.0 * PX
-				var lc: Color = f.color.lightened(0.3)
-				_line(f.pos, f.to, w * (0.35 + 0.65 * t), Color(lc.r, lc.g, lc.b, 0.35 * t), 0.54)
-				_line(f.pos, f.to, w * 0.45 * t, Color(lc.r, lc.g, lc.b, 0.7 * t), 0.55)
-				_line(f.pos, f.to, w * 0.15 * t + 0.03, Color(1, 1, 1, t), 0.56)
-	# 지속 레이저 광선 (무기가 제공하는 경우)
-	var beams: PackedVector2Array = run.weapon.get_beams()
-	if not beams.is_empty():
-		var lc: Color = run.cannon_color().lightened(0.3)
-		var flicker: float = (0.85 + 0.15 * sin(_time * 40.0)) * (3.5 if run.beam_expand_time > 0.0 else (2.2 if run.laser_overfocus else 1.0))
-		for k in range(0, beams.size() - 1, 2):
-			_line(beams[k], beams[k + 1], 0.16 * flicker * run.cfg.area_mult, Color(lc.r, lc.g, lc.b, 0.35), 0.55)
-			_line(beams[k], beams[k + 1], 0.06 * run.cfg.area_mult, Color(1, 1, 1, 0.9), 0.56)
+				# 레일건 자국: 바닥에 옅게 남는 그을린 빛 (광선 자체는 _draw_beams)
+				var lc: Color = f.color.lightened(0.2)
+				_line(f.pos + (f.to - f.pos).normalized() * 30.0, f.to, f.radius * 2.0 * PX * (0.6 + 0.4 * t), Color(lc.r, lc.g, lc.b, 0.18 * t), 0.03)
+	_draw_beams()
 	for b in run.pending_barrages:
 		var p: Vector2 = b["pos"]
 		_ring(p, run.area(90.0), 0.06 * run.cfg.area_mult, Color(1, 0.3, 0.2, 0.9), 40)
@@ -938,6 +940,64 @@ func _update_ground_marks() -> void:
 		var aim_r: float = float(CannonRun.AIM_SKILLS.get(run.skills[run.aiming_skill], 90.0))
 		_ring(mouse_sim_pos(), run.area(aim_r), 0.05 * run.cfg.area_mult, Color(1, 1, 1, 0.7), 40)
 	_im.surface_end()
+
+
+## 레이저·레일건 광선: 카메라를 향한 띠를 광선 셰이더로 그리고, 결정·명중점·광선 위에 파티클을 뿌립니다.
+func _draw_beams() -> void:
+	_beam_im.clear_surfaces()
+	var beams: PackedVector2Array = run.weapon.get_beams()
+	var rails: Array = []
+	for f in run.fxs:
+		if f.kind == "rail":
+			rails.append(f)
+	if beams.is_empty() and rails.is_empty():
+		return
+	_beam_im.surface_begin(Mesh.PRIMITIVE_TRIANGLES, _beam_mat)
+	if not beams.is_empty():
+		var lc: Color = run.cannon_color()
+		var boost: float = 3.0 if run.beam_expand_time > 0.0 else (2.0 if run.laser_overfocus else 1.0)
+		var flicker: float = 0.9 + 0.1 * sin(_time * 37.0) * sin(_time * 23.0)
+		var w: float = 0.45 * boost * flicker * run.cfg.area_mult
+		for k in range(0, beams.size() - 1, 2):
+			var a: Vector3 = _beam_start(beams[k], beams[k + 1])
+			var b: Vector3 = to_world(beams[k + 1], 0.55)
+			_beam_quad(a, b, w, Color(lc.r, lc.g, lc.b, 1.0))
+			_vfx.laser_beam(a, b, lc, boost, _fx_dt)
+	for f in rails:
+		# 레일건: 처음엔 넓고 눈부시다가 가늘어지며 사라짐 (radius = 판정 반폭 px)
+		var t: float = clampf(f.life / f.max_life, 0.0, 1.0)
+		var w2: float = f.radius * 2.0 * PX
+		var a2: Vector3 = _beam_start(f.pos, f.to)
+		var b2: Vector3 = to_world(f.to, 0.55)
+		var rc: Color = f.color
+		_beam_quad(a2, b2, w2 * (0.2 + 0.8 * t * t), Color(rc.r, rc.g, rc.b, 0.45 * pow(t, 0.7)))
+		_beam_quad(a2, b2, w2 * 0.25 * t, Color(rc.r, rc.g, rc.b, t))
+	_beam_im.surface_end()
+
+
+## 대포에서 나가는 광선의 시작점: 포탑이 겨눈 쪽 포구 (레이저는 떠 있는 결정 앞)
+func _beam_start(a2: Vector2, _b2: Vector2) -> Vector3:
+	if a2.distance_to(CannonRun.CANNON_POS) < 4.0 and _turret != null:
+		return muzzle_world(Vector3(cos(run.aim_angle), 0.0, sin(run.aim_angle)))
+	return to_world(a2, 0.55)
+
+
+## a → b 띠 하나. 폭 방향은 광선과 카메라 시선에 모두 수직이라 어느 각도에서 봐도 납작해 보이지 않습니다.
+func _beam_quad(a: Vector3, b: Vector3, width: float, col: Color) -> void:
+	var d: Vector3 = b - a
+	var length: float = d.length()
+	if length < 0.01:
+		return
+	var to_cam: Vector3 = camera.global_position - (a + b) * 0.5
+	var side: Vector3 = d.cross(to_cam)
+	if side.length_squared() < 0.000001:
+		side = Vector3(-d.z, 0.0, d.x)
+	side = side.normalized() * (width * 0.5)
+	_beam_im.surface_set_color(col)
+	for v in [[a - side, 0.0, 0.0], [b - side, length, 0.0], [b + side, length, 1.0],
+			[a - side, 0.0, 0.0], [b + side, length, 1.0], [a + side, 0.0, 1.0]]:
+		_beam_im.surface_set_uv(Vector2(v[1], v[2]))
+		_beam_im.surface_add_vertex(v[0])
 
 
 func _tri(a: Vector3, b: Vector3, c: Vector3) -> void:
