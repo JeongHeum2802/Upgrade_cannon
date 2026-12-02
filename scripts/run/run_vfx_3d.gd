@@ -136,6 +136,8 @@ var _budget: Dictionary = {}
 ## 연쇄 폭발 모듈 폭발 한 번의 화면 흔들림, 그리고 연쇄로 쌓여도 넘지 않는 상한 (흔들림 세기 0 ~ 1)
 const CHAIN_SHAKE: float = 0.2
 const CHAIN_SHAKE_CAP: float = 0.35
+## 이 반경(m)보다 작은 폭발은 화면을 흔들지 않음 (60px. 박격포 기본 폭발 90px은 흔들고, 집속탄 자탄 45px은 안 흔듦)
+const SMALL_BOOM_R: float = 1.2
 
 
 func _ready() -> void:
@@ -534,11 +536,12 @@ func _kill(pos2: Vector2, radius_px: float, col: Color) -> void:
 		var cc: Color = col.darkened(rng.randf_range(0.0, 0.35))
 		_spawn(_chunk, c + _rand_unit() * r * 0.3, v, rng.randf_range(0.7, 1.1), r * rng.randf_range(0.2, 0.32), 0.0, cc, cc, _rand_unit(), rng.randf_range(8.0, 16.0))
 	if radius_px > 60.0: # 보스는 크게 한 번 터짐
-		_explode(pos2, radius_px * 1.4, Color())
+		_explode(pos2, radius_px * 1.4, Color(), false, true)
 
 
 ## chain: 연쇄 폭발 모듈의 폭발. 자주·연달아 터지므로 화면 흔들림을 약하게 하고 쌓이는 상한을 둠
-func _explode(pos2: Vector2, radius_px: float, _col: Color, chain: bool = false) -> void:
+## boss: 보스 처치 폭발. 폭발 흔들림 간격 제한과 상관없이 항상 흔듦
+func _explode(pos2: Vector2, radius_px: float, _col: Color, chain: bool = false, boss: bool = false) -> void:
 	var r: float = maxf(0.4, radius_px * PX)
 	var g: Vector3 = view.to_world(pos2, 0.0)
 	_spawn(_floor_flash, g + Vector3(0, 0.06, 0), Vector3.ZERO, 0.2, r * 1.2, r * 2.4, Color(1.0, 0.7, 0.35, 1.0), Color(1.0, 0.4, 0.1, 0.0), Vector3(rng.randf() * TAU, 0, 0))
@@ -573,10 +576,13 @@ func _explode(pos2: Vector2, radius_px: float, _col: Color, chain: bool = false)
 		_boom_light.light_energy = 6.0
 		_boom_light.omni_range = r * 3.5
 		_boom_light.visible = true
-	if chain:
-		view.shake_capped(CHAIN_SHAKE, CHAIN_SHAKE_CAP)
-	else:
+	# 폭발 흔들림은 빈도를 제한함 (shake_burst). 집속탄 자탄 같은 작은 폭발은 흔들지 않음
+	if boss:
 		view.shake(clampf(r * 0.12, 0.15, 0.6))
+	elif chain:
+		view.shake_burst(CHAIN_SHAKE, CHAIN_SHAKE_CAP)
+	elif r >= SMALL_BOOM_R:
+		view.shake_burst(clampf(r * 0.12, 0.15, 0.6))
 
 
 # =====================================================================
@@ -731,7 +737,7 @@ func _aftershock(pos2: Vector2, radius_px: float) -> void:
 		v = Vector3(v.x, 0, v.z).normalized() * rng.randf_range(1.5, 4.0) + Vector3(0, rng.randf_range(5.0, 8.0), 0)
 		var rock: Color = Color(0.45, 0.38, 0.3).darkened(rng.randf_range(0.0, 0.3))
 		_spawn(_chunk, g + Vector3(0, 0.2, 0), v, rng.randf_range(0.8, 1.1), rng.randf_range(0.1, 0.18) * clampf(r, 0.8, 2.0), 0.0, rock, rock, _rand_unit(), rng.randf_range(6.0, 12.0))
-	view.shake_capped(0.12, CHAIN_SHAKE_CAP)
+	view.shake_burst(0.12, CHAIN_SHAKE_CAP)
 
 
 ## 충격파 (공용 스킬): 대포에서 바닥을 훑는 큰 고리 두 겹, 흙먼지가 바깥으로 밀려남
