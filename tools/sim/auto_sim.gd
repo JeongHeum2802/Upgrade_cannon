@@ -5,6 +5,7 @@ extends Node
 ##   policy 봇 강화 방식: balanced(사람처럼 고르게), dps(공격 위주), cheap(가장 싼 것)
 ##   meta   작업장 강해지기 항목 단계 (0이면 메타 없음)
 ##   delay  봇이 고철을 모은 뒤 사는 데 걸리는 반응 시간(초). 사람 손을 흉내 냅니다.
+##   research all 이면 작업장의 카드 해금 연구(모듈·스킬 연구)를 모두 산 상태로 돌립니다 (기본: 연구 없음)
 ## 저장 데이터(meta_save.json, run_log.csv)는 건드리지 않습니다. 결과는 out 경로에 runs.csv, waves.csv 로 씁니다.
 
 const MAX_GAME_TIME: float = 45.0 * 60.0
@@ -34,6 +35,10 @@ func _ready() -> void:
 		MetaState.cleared_regions[r["id"]] = 1
 	if MetaState.selected_chassis != "basic":
 		MetaState.levels["chassis_" + MetaState.selected_chassis] = 1
+	if opts.get("research", "") == "all":
+		for it in MetaState.WORKSHOP:
+			if String(it["branch"]) == "모듈 연구" or String(it["branch"]) == "스킬 연구":
+				MetaState.levels[it["id"]] = 1
 	run_rows.append("run,seed,policy,won,waves_cleared,wave_reached,level,minutes,kills,scrap_earned,scrap_dropped,buys,avg_buy_s,evolution,evo_min,mid_boss,region_boss,chips,max_alive,ms_per_step,ms_per_step_peak,death_cause,cards")
 	wave_rows.append("run,wave,t_start_min,level,hp_end_pct,hp_min_pct,alive_end,kills,scrap,buys,dps_avg,boss_time_s")
 	call_deferred("_go")
@@ -206,6 +211,49 @@ func _use_skills() -> void:
 					run.cast_skill(i, CannonRun.CANNON_POS)
 			"overdrive":
 				if run.monsters.size() >= 20 or run.phase == CannonRun.Phase.BOSS:
+					run.cast_skill(i, CannonRun.CANNON_POS)
+			# 공용 스킬
+			"repair":
+				if run.cannon_hp < run.get_stat("max_hp") * 0.5:
+					run.cast_skill(i, CannonRun.CANNON_POS)
+			"decoy":
+				# 대포에 붙은 무리를 대포 옆(조금 떨어진 곳)으로 끌어냄
+				var td: CannonRun.Monster = _nearest()
+				if td != null and run.monsters.size() >= 12 and td.pos.distance_to(CannonRun.CANNON_POS) < 200.0:
+					var away: Vector2 = (td.pos - CannonRun.CANNON_POS).normalized()
+					run.cast_skill(i, CannonRun.CANNON_POS + away * 220.0)
+			"salvage_rush":
+				if run.monsters.size() >= 20:
+					run.cast_skill(i, CannonRun.CANNON_POS)
+			# 기본 대포 전용
+			"burst_rounds", "bullet_storm":
+				if run.monsters.size() >= 15 or run.phase == CannonRun.Phase.BOSS:
+					run.cast_skill(i, CannonRun.CANNON_POS)
+			"snipe":
+				var ts: CannonRun.Monster = run.boss_ref if run.phase == CannonRun.Phase.BOSS and run.boss_ref != null and not run.boss_ref.dead else _nearest()
+				if ts != null and (run.monsters.size() >= 8 or run.phase == CannonRun.Phase.BOSS):
+					run.cast_skill(i, ts.pos)
+			# 레이저 전용
+			"ramp_lock", "sweep":
+				if run.monsters.size() >= 15 or run.phase == CannonRun.Phase.BOSS:
+					run.cast_skill(i, CannonRun.CANNON_POS)
+			"discharge":
+				var wl: WeaponLaser = run.weapon as WeaponLaser
+				if wl != null and wl.amplification() >= 1.9 and (run.monsters.size() >= 8 or run.phase == CannonRun.Phase.BOSS):
+					run.cast_skill(i, CannonRun.CANNON_POS)
+			# 박격포 전용
+			"gravity_shell":
+				var tg: CannonRun.Monster = _nearest()
+				if tg != null and run.monsters.size() >= 10:
+					run.cast_skill(i, tg.pos)
+			"creeping":
+				if run.monsters.size() >= 12 and run.cannon_hp < run.get_stat("max_hp") * 0.8:
+					run.cast_skill(i, CannonRun.CANNON_POS)
+			"lock_on":
+				if run.phase == CannonRun.Phase.BOSS or run.monsters.size() >= 15:
+					run.cast_skill(i, CannonRun.CANNON_POS)
+			"prism_burst":
+				if run.monsters.size() >= 15 or run.phase == CannonRun.Phase.BOSS:
 					run.cast_skill(i, CannonRun.CANNON_POS)
 
 

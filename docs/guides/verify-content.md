@@ -39,10 +39,11 @@ Godot --headless --path . res://tools/sim/auto_sim.tscn -- runs=30 policy=balanc
 python tools/sim/summary.py sim_out/<이름> [sim_out/<비교할 폴더> ...]
 ```
 
-- 옵션: `runs` 판 수, `policy` (balanced 고르게 / dps 공격 위주 / cheap 가장 싼 것), `seed`, `chassis` (대포 id), `region` (지역 id), `meta` (작업장 강해지기 단계, 기본 0), `delay` (구매 반응 시간, 기본 0.5초), `stress` (시작 직후 슬라임 N마리).
+- 옵션: `runs` 판 수, `policy` (balanced 고르게 / dps 공격 위주 / cheap 가장 싼 것), `seed`, `chassis` (대포 id), `region` (지역 id), `meta` (작업장 강해지기 단계, 기본 0), `delay` (구매 반응 시간, 기본 0.5초), `research` (`all` 이면 모듈·스킬 연구를 모두 산 상태), `stress` (시작 직후 슬라임 N마리).
 - 한 판에 약 0.3초. 저장 데이터는 건드리지 않습니다. `sim_out/` 은 git 에 올리지 않습니다.
 - 봇은 대포를 `MetaState.levels["chassis_" + 대포 id] = 1` 로 해금합니다. 그래서 대포의 `unlock_id` 는 반드시 `chassis_<대포 id>` 로 짓습니다.
-- 봇은 카드를 무작위로 고르고, 스킬은 `tools/sim/auto_sim.gd` 의 `_use_skills()` 에 적힌 것만 씁니다. **새 스킬은 여기에 사용 조건을 추가해야 봇이 씁니다** (지금 `prism_burst` 는 빠져 있음).
+- 봇은 카드를 무작위로 고르고, 스킬은 `tools/sim/auto_sim.gd` 의 `_use_skills()` 에 적힌 것만 씁니다. **새 스킬은 여기에 사용 조건을 추가해야 봇이 씁니다**.
+- 스킬과 모듈 카드는 대부분 작업장 연구가 필요합니다. 기본 봇은 연구가 없는 상태라 이런 카드가 안 나옵니다. 새 카드의 밸런스를 보려면 `research=all` (모듈·스킬 연구를 모두 산 상태)로도 돌려 비교합니다.
 - 비교 기준 (2026-11-29 기록, 메타 0, balanced):
 
   | 조건 | 승률 | 강화 간격 | 진화 시점 |

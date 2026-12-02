@@ -16,7 +16,8 @@ func _ready() -> void:
 		run.pending_picks.clear()
 		run.module_slots = 5
 		if ch == "basic":
-			run.modules = {"mod_fire": 5, "mod_frost": 5, "mod_chain": 5, "mod_split": 5, "mod_explode": 5}
+			run.modules = {"mod_fire": 5, "mod_frost": 5, "mod_chain": 5, "mod_split": 5, "mod_explode": 5,
+				"mod_corrode": 5, "mod_drone": 5, "mod_static": 5}
 		elif ch == "laser":
 			run.modules = {"mod_lens": 5}
 		else:
@@ -53,6 +54,9 @@ func _ready() -> void:
 		print("  대폭발 연쇄 %d회" % run.boom_chain_count)
 		if ch == "mortar":
 			print("  삼중 충격(여진 5단계) %d회" % run.aftershock_triple_count)
+		if ch == "basic":
+			print("  장갑 용해(부식탄 5단계) %d회, 편대 비행(궤도 드론 5단계) 두 번째 드론 발사 %d회, 고압 방전(방전 방벽 5단계) %d회" % [
+				run.corrode_armor_ignored, run.drone_wing_shots, run.static_high_pulses])
 		print("%s: 빙결 시작 %d, 연쇄 분열 파편(스텝 누적) %d, 동시 화상 최대 %d, 과집광 스텝 %d, 처치 %d" % [ch, frozen, gen2, burning_max, overfocus, run.kills])
 		run.queue_free()
 	get_tree().quit()

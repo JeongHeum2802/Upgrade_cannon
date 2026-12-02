@@ -54,15 +54,16 @@ func get_beams() -> PackedVector2Array:
 	return PackedVector2Array()
 
 
-## 예측 조준: 적은 대포를 향해 곧게 걸어오므로, 탄이 닿을 때쯤의 위치를 겨눕니다 (먼 거리에서도 빗나가지 않게).
+## 예측 조준: 적은 대포(미끼 신호기에 끌리면 미끼)를 향해 곧게 걸어오므로, 탄이 닿을 때쯤의 위치를 겨눕니다 (먼 거리에서도 빗나가지 않게).
 func lead_point(target: CannonRun.Monster, bullet_speed: float) -> Vector2:
-	var to_c: Vector2 = CannonRun.CANNON_POS - target.pos
+	var goal: Vector2 = run.move_goal(target)
+	var to_c: Vector2 = goal - target.pos
 	var dist: float = to_c.length()
 	if dist < 1.0 or bullet_speed <= 0.0:
 		return target.pos
 	var spd: float = target.speed * (1.0 - (target.slow_amount if target.slow_time > 0.0 else 0.0))
-	var reach: float = CannonRun.CANNON_RADIUS + target.radius
-	var t: float = dist / (bullet_speed + spd) # 서로 다가오므로 만나는 시간
+	var reach: float = (CannonRun.CANNON_RADIUS if goal == CannonRun.CANNON_POS else 12.0) + target.radius
+	var t: float = target.pos.distance_to(CannonRun.CANNON_POS) / (bullet_speed + spd) # 탄이 닿을 때쯤
 	var travel: float = minf(spd * t, maxf(0.0, dist - reach))
 	return target.pos + to_c / dist * travel
 

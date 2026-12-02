@@ -92,6 +92,16 @@ const CARDS: Array[Dictionary] = [
 		"desc": "처치 시 확률로 폭발\n(5% + 단계당 3%p, 공격력 ×2)",
 		"max_bonus": "대폭발: 폭발로 적을 처치하면 그 자리에서 다시 폭발 (최대 3번 연쇄, 갈수록 70%)"},
 
+	{"id": "mod_corrode", "kind": "module", "name": "부식탄", "weight": 3.0, "requires": "", "owner": "", "needs_tags": ["hits"], "tags": ["debuff"],
+		"desc": "명중 시 4초간 부식\n부식된 적이 받는 피해 +20%\n(+ 단계당 5%p)",
+		"max_bonus": "장갑 용해: 부식된 적의 방어력을 무시함"},
+	{"id": "mod_drone", "kind": "module", "name": "궤도 드론", "weight": 3.0, "requires": "", "owner": "", "tags": ["projectile"],
+		"desc": "드론이 1.5초마다 가까운 적에게\n미사일 (공격력 ×0.8\n+ 단계당 ×0.3)",
+		"max_bonus": "편대 비행: 드론이 2대가 됨"},
+	{"id": "mod_static", "kind": "module", "name": "방전 방벽", "weight": 3.0, "requires": "", "owner": "", "tags": ["area"],
+		"desc": "1초마다 대포 주변 반경 110 적에게\n전격 (공격력 30%\n+ 단계당 15%)",
+		"max_bonus": "고압 방전: 반경 110 → 165, 0.7초마다 방전"},
+
 	# --- 대포 전용 모듈 (예시: 레이저). requires "" = 레이저를 해금하면 바로 열리는 기본 전용 카드
 	{"id": "mod_lens", "kind": "module", "name": "굴절 렌즈", "weight": 3.0, "requires": "", "owner": "laser", "tags": ["beam"],
 		"desc": "레이저 증폭 상한 +0.25배\n(단계마다)",
@@ -107,9 +117,38 @@ const CARDS: Array[Dictionary] = [
 	{"id": "skill_overdrive", "kind": "skill", "name": "오버드라이브", "weight": 2.0, "requires": "skill_overdrive", "owner": "", "tags": ["buff"],
 		"desc": "10초간 연사 2배\n끝나면 3초 과열 (60초)"},
 
+	{"id": "skill_repair", "kind": "skill", "name": "긴급 수리", "weight": 2.0, "requires": "skill_repair", "owner": "", "tags": ["defense"],
+		"desc": "내구도 25% 즉시 회복\n6초간 받는 피해 -50% (45초)"},
+	{"id": "skill_decoy", "kind": "skill", "name": "미끼 신호기", "weight": 2.0, "requires": "skill_decoy", "owner": "", "tags": ["control"],
+		"desc": "마우스 위치에 7초간 미끼\n반경 250 적이 미끼로 몰려듦\n(보스 제외, 40초)"},
+	{"id": "skill_salvage_rush", "kind": "skill", "name": "고철 수확", "weight": 2.0, "requires": "skill_salvage_rush", "owner": "", "tags": ["economy"],
+		"desc": "12초간 처치 시\n고철 2배 (60초)"},
+
+	# --- 기본 대포 전용 스킬 (작업장 연구 필요)
+	{"id": "skill_burst_rounds", "kind": "skill", "name": "작렬탄", "weight": 2.0, "requires": "basic_skill_burst", "owner": "basic", "tags": ["area", "buff"],
+		"desc": "8초간 탄이 명중하면\n반경 40 폭발 (피해 60%)\n(30초)"},
+	{"id": "skill_bullet_storm", "kind": "skill", "name": "탄막 회전", "weight": 2.0, "requires": "basic_skill_storm", "owner": "basic", "tags": ["projectile"],
+		"desc": "3초간 사방으로 초당 24발\n(발당 공격력 ×0.5, 관통 1)\n(30초)"},
+	{"id": "skill_snipe", "kind": "skill", "name": "철갑 저격", "weight": 2.0, "requires": "basic_skill_snipe", "owner": "basic", "tags": ["pierce"],
+		"desc": "마우스 방향으로 사거리 2배\n관통 탄 (공격력 ×12)\n(25초)"},
+
 	# --- 대포 전용 스킬 (예시: 레이저). 작업장 연구(laser_skill_prism)가 필요하고, 그 연구는 레이저를 해금해야 열림
 	{"id": "skill_prism_burst", "kind": "skill", "name": "프리즘 폭주", "weight": 2.0, "requires": "laser_skill_prism", "owner": "laser", "tags": ["beam", "buff"],
 		"desc": "6초간 레이저가\n2기를 더 조사 (40초)"},
+	{"id": "skill_ramp_lock", "kind": "skill", "name": "공명 유지", "weight": 2.0, "requires": "laser_skill_ramp_lock", "owner": "laser", "tags": ["beam", "buff"],
+		"desc": "8초간 증폭이 최대로 고정\n대상을 바꿔도 유지 (35초)"},
+	{"id": "skill_sweep", "kind": "skill", "name": "광선 회전", "weight": 2.0, "requires": "laser_skill_sweep", "owner": "laser", "tags": ["beam", "area"],
+		"desc": "2초간 광선이 사거리 끝까지\n두 바퀴 휩쓺\n(지날 때마다 공격력 ×3, 30초)"},
+	{"id": "skill_discharge", "kind": "skill", "name": "과부하 방출", "weight": 2.0, "requires": "laser_skill_discharge", "owner": "laser", "tags": ["beam", "area"],
+		"desc": "조사 중인 적 자리에 폭발\n(반경 100, 공격력 ×6 × 증폭)\n증폭 초기화 (25초)"},
+
+	# --- 박격포 전용 스킬 (작업장 연구 필요, 박격포 해금 뒤)
+	{"id": "skill_gravity_shell", "kind": "skill", "name": "중력탄", "weight": 2.0, "requires": "mortar_skill_gravity", "owner": "mortar", "tags": ["control", "area"],
+		"desc": "마우스 위치에 2.5초간 반경 160\n적을 끌어모은 뒤 폭발\n(반경 100, 공격력 ×6, 30초)"},
+	{"id": "skill_creeping", "kind": "skill", "name": "탄막 행진", "weight": 2.0, "requires": "mortar_skill_creeping", "owner": "mortar", "tags": ["area", "defense"],
+		"desc": "대포에서 바깥으로 고리 폭발 3겹\n(반경 45, 공격력 ×2)\n(35초)"},
+	{"id": "skill_lock_on", "kind": "skill", "name": "표적 추적", "weight": 2.0, "requires": "mortar_skill_lock_on", "owner": "mortar", "tags": ["buff"],
+		"desc": "10초간 포탄이 체력 높은 적을\n따라가 떨어짐, 공격력 +50%\n(40초)"},
 
 	# 특성 (사소한 능력치 변경만, 같은 특성 최대 3번). 새 사건을 만드는 효과는 모듈로.
 	{"id": "trait_greed", "kind": "trait", "name": "욕심", "weight": 2.0, "requires": "",
@@ -137,6 +176,18 @@ const SKILL_INFO: Dictionary = {
 	"overdrive": {"name": "오버드라이브", "cooldown": 60.0},
 	"prism_burst": {"name": "프리즘 폭주", "cooldown": 40.0},
 	"shell_zone": {"name": "포화 지대", "cooldown": 20.0, "desc": "마우스 위치 반경 120에 6초 동안 0.3초마다 포탄 (반경 50, 공격력 ×2.5) (박격포 기본 스킬)"},
+	"repair": {"name": "긴급 수리", "cooldown": 45.0},
+	"decoy": {"name": "미끼 신호기", "cooldown": 40.0},
+	"salvage_rush": {"name": "고철 수확", "cooldown": 60.0},
+	"burst_rounds": {"name": "작렬탄", "cooldown": 30.0},
+	"bullet_storm": {"name": "탄막 회전", "cooldown": 30.0},
+	"snipe": {"name": "철갑 저격", "cooldown": 25.0},
+	"ramp_lock": {"name": "공명 유지", "cooldown": 35.0},
+	"sweep": {"name": "광선 회전", "cooldown": 30.0},
+	"discharge": {"name": "과부하 방출", "cooldown": 25.0},
+	"gravity_shell": {"name": "중력탄", "cooldown": 30.0},
+	"creeping": {"name": "탄막 행진", "cooldown": 35.0},
+	"lock_on": {"name": "표적 추적", "cooldown": 40.0},
 	"beam_expand": {"name": "광선 확장", "cooldown": 20.0, "desc": "7초간 사거리 +40%, 광선이 굵어져 옆의 적까지 맞히며 사거리 끝까지 관통 (레이저 대포 기본 스킬)"},
 }
 
