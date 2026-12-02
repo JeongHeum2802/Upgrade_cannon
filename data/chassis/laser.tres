@@ -26,3 +26,5 @@ tags = PackedStringArray("hits", "beam", "sustained")
 starting_skill = "beam_expand"
 barrel_length = 0.95
 barrel_radius = 0.08
+turret_model = "cannon_turret_laser"
+barrel_model = ""

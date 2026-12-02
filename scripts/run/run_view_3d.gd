@@ -58,6 +58,9 @@ var _barrel: MeshInstance3D
 var _barrel_rest: Vector3 = Vector3.ZERO
 var _recoil: float = 0.0 ## 포신 반동 (1 → 0)
 var _barrel_mat: StandardMaterial3D
+var _glow_mat: StandardMaterial3D ## 포탑 발광 부품 (대포 색으로 빛남)
+var _head: MeshInstance3D
+var _head_default: Mesh ## 차체 기본 포탑
 var _barrel_default: Mesh ## 차체 기본 포신 (진화 전용 모델이 없을 때)
 var _shown_evolution: String = "" ## 지금 화면에 붙은 포신이 어느 진화 것인지
 var _barrel_spin: float = 0.0 ## 진화 모델의 최대 회전 속도 (rad/s, 0 = 돌지 않음)
@@ -393,7 +396,12 @@ func _build_cannon() -> void:
 	add_child(_turret)
 	_body_mat = ShaderMaterial.new()
 	_body_mat.shader = TINT_SHADER
-	var head_mesh: Mesh = _load_model("cannon_turret", _body_mat, _body_mat)
+	_glow_mat = StandardMaterial3D.new()
+	_glow_mat.vertex_color_use_as_albedo = true
+	_glow_mat.emission_enabled = true
+	_glow_mat.roughness = 0.25
+	_glow_mat.metallic_specular = 0.8
+	var head_mesh: Mesh = _load_model(run.chassis.turret_model, _body_mat, _glow_mat)
 	var head: MeshInstance3D = MeshInstance3D.new()
 	if head_mesh == null:
 		var box: BoxMesh = BoxMesh.new()
@@ -402,13 +410,16 @@ func _build_cannon() -> void:
 		head_mesh = box
 	head.mesh = head_mesh
 	_turret.add_child(head)
+	_head = head
+	_head_default = head_mesh
 	# 포신은 터렛의 +X 방향. 모델은 길이 1(x 0~1), 반경 1이라 차체 수치로 스케일합니다.
 	_barrel_mat = stone
-	var barrel_mesh: Mesh = _load_model("cannon_barrel", stone, stone)
+	var no_barrel: bool = run.chassis.barrel_model == ""
+	var barrel_mesh: Mesh = null if no_barrel else _load_model(run.chassis.barrel_model, stone, stone)
 	var barrel: MeshInstance3D = MeshInstance3D.new()
 	var blen: float = run.chassis.barrel_length
 	var rad: float = run.chassis.barrel_radius
-	if barrel_mesh == null:
+	if barrel_mesh == null and not no_barrel:
 		var bc: CylinderMesh = CylinderMesh.new()
 		bc.top_radius = 1.0
 		bc.bottom_radius = 1.0
@@ -428,20 +439,30 @@ func _build_cannon() -> void:
 	_barrel_default = barrel_mesh
 
 
-## 진화 카드의 "model" 항목으로 포신 모델을 바꿉니다.
-## {"barrel": "cannon_barrel_<이름>", "barrel_spin": 초당 회전(rad)} — 모델은 기본 포신과 같은 좌표계
-## (길이 1, 반경 1, +X)로 만들어 차체의 포신 길이·반경 스케일을 그대로 씁니다.
+## 진화 카드의 "model" 항목으로 포탑·포신 모델을 바꿉니다.
+## {"turret": 포탑 모델, "barrel": 포신 모델("" = 포신 없음), "barrel_spin": 초당 회전(rad)}
+## 적지 않은 칸은 차체 기본 모델을 그대로 씁니다. 포신 모델은 기본 포신과 같은 좌표계
+## (길이 1, 반경 1, +X)로 만들어 차체의 포신 길이·반경 스케일을 그대로 씁니다. 포탑 모델은 실제 크기(m).
 func _apply_evolution_model() -> void:
 	_shown_evolution = run.evolution
 	var model: Dictionary = run.evolution_def.get("model", {})
 	_barrel_spin = float(model.get("barrel_spin", 0.0))
 	var mesh: Mesh = _barrel_default
 	if model.has("barrel"):
-		var m: Mesh = _load_model(String(model["barrel"]), _barrel_mat, _barrel_mat)
-		if m != null and not (_barrel_default is CylinderMesh):
-			mesh = m
+		if String(model["barrel"]) == "":
+			mesh = null
+		else:
+			var m: Mesh = _load_model(String(model["barrel"]), _barrel_mat, _barrel_mat)
+			if m != null and not (_barrel_default is CylinderMesh):
+				mesh = m
 	_barrel.mesh = mesh
 	_barrel.rotation.x = 0.0
+	var head: Mesh = _head_default
+	if model.has("turret"):
+		var hm: Mesh = _load_model(String(model["turret"]), _body_mat, _glow_mat)
+		if hm != null:
+			head = hm
+	_head.mesh = head
 
 
 ## 초원 소품: 나무·바위는 생성 거리 바깥, 풀·꽃은 전장 전체, 먼 산과 성은 배경.
@@ -703,6 +724,11 @@ func _update_cannon() -> void:
 		recolor = maxf(recolor, 0.5)
 	_body_mat.set_shader_parameter("tint", col)
 	_body_mat.set_shader_parameter("recolor", recolor)
+	# 발광 부품: 대포 색으로 빛나고 살짝 맥동
+	var gc: Color = col.lightened(0.2)
+	_glow_mat.albedo_color = gc
+	_glow_mat.emission = gc
+	_glow_mat.emission_energy_multiplier = 0.9 + 0.25 * sin(_time * 3.0)
 
 
 func _update_monsters() -> void:
