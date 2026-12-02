@@ -109,6 +109,9 @@ const CARDS: Array[Dictionary] = [
 	{"id": "mod_static", "kind": "module", "name": "방전 방벽", "weight": 3.0, "requires": "", "owner": "", "tags": ["area"],
 		"desc": "1초마다 대포 주변 반경 110 적에게\n전격 (공격력 30%\n+ 단계당 15%)",
 		"max_bonus": "고압 방전: 반경 110 → 165, 0.7초마다 방전"},
+	{"id": "mod_hourglass", "kind": "module", "name": "모래시계", "weight": 3.0, "requires": "module_hourglass", "owner": "", "tags": ["buff"],
+		"desc": "모든 스킬 쿨타임 감소\n(10/20/30/35/40%)",
+		"max_bonus": "시간 되감기: 스킬을 쓰면 20% 확률로 그 스킬 쿨타임이 바로 다시 참"},
 
 	# --- 대포 전용 모듈. requires "" = 그 대포를 해금하면 바로 열리는 기본 전용 카드
 	# --- 박격포 전용 모듈. 박격포를 해금하면 바로 열림

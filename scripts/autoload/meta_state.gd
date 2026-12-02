@@ -22,6 +22,8 @@ const WORKSHOP: Array[Dictionary] = [
 		"max": 3, "costs": [40, 80, 120]},
 	{"id": "module_split", "branch": "모듈 연구", "name": "분열탄", "desc": "분열탄 모듈 카드 해금",
 		"max": 1, "costs": [40]},
+	{"id": "module_hourglass", "branch": "모듈 연구", "name": "모래시계", "desc": "모래시계 모듈 카드 해금",
+		"max": 1, "costs": [40]},
 	{"id": "skill_shockwave", "branch": "스킬 연구", "name": "충격파", "desc": "충격파 스킬 카드 해금",
 		"max": 1, "costs": [50]},
 	{"id": "skill_overdrive", "branch": "스킬 연구", "name": "오버드라이브", "desc": "오버드라이브 스킬 카드 해금",

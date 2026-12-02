@@ -751,7 +751,7 @@ func _update_skills() -> void:
 			continue
 		var s: String = run.skills[i]
 		var cd: float = float(run.skill_cd[s])
-		var max_cd: float = float(CardLibrary.SKILL_INFO[s]["cooldown"])
+		var max_cd: float = run.skill_cooldown(s)
 		nm.text = String(CardLibrary.SKILL_INFO[s]["name"])
 		art.texture = UiTheme.icon(String(SKILL_ART.get(s, "")))
 		b.tooltip_text = nm.text
