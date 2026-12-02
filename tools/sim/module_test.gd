@@ -47,7 +47,7 @@ func _ready() -> void:
 		if ch == "mortar":
 			print("  삼중 충격(여진 5단계) %d회" % run.aftershock_triple_count)
 		if ch == "basic":
-			print("  장갑 용해(부식탄 5단계) %d회, 편대 비행(궤도 드론 5단계) 두 번째 드론 발사 %d회, 고압 방전(방전 방벽 5단계) %d회" % [
+			print("  장갑 용해(부식탄 5단계) %d회, 편대 비행(궤도 드론 5단계) 5~7번째 드론 발사 %d회, 고압 방전(방전 방벽 5단계) %d회" % [
 				run.corrode_armor_ignored, run.drone_wing_shots, run.static_high_pulses])
 		print("%s: 빙결 시작 %d, 연쇄 분열 파편(스텝 누적) %d, 동시 화상 최대 %d, 처치 %d" % [ch, frozen, gen2, burning_max, run.kills])
 		run.queue_free()
