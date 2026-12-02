@@ -76,6 +76,8 @@ var _shown_evolution: String = "" ## 지금 화면에 붙은 포신이 어느 �
 var _barrel_spin: float = 0.0 ## 진화 모델의 최대 회전 속도 (rad/s, 0 = 돌지 않음)
 var _spin_power: float = 0.0 ## 쏘는 동안 1로 오르고 멈추면 서서히 0
 var _shake: float = 0.0 ## 화면 흔들림 세기 (0 ~ 1)
+const BURST_SHAKE_GAP: float = 0.6 ## 폭발 흔들림 사이 최소 간격 (초)
+var _burst_cd: float = 0.0 ## 다음 폭발 흔들림까지 남은 시간
 var _base_h_offset: float = 0.0
 
 # 카메라 조작 상태: 우클릭 드래그 회전, 휠 줌, C 초기화
@@ -671,6 +673,15 @@ func shake(amount: float) -> void:
 	_shake = minf(1.0, _shake + amount)
 
 
+## 폭발용 흔들림: 폭발이 몰려도 BURST_SHAKE_GAP 초에 한 번만 흔듦 (나머지는 무시).
+## 후반에 박격포·연쇄 폭발이 연달아 터져 화면이 쉬지 않고 흔들리는 것(멀미)을 막습니다.
+func shake_burst(amount: float, cap: float = 1.0) -> void:
+	if _burst_cd > 0.0:
+		return
+	_burst_cd = BURST_SHAKE_GAP
+	shake_capped(amount, cap)
+
+
 ## 흔들림을 더하되 cap 까지만 쌓음 (이미 더 세게 흔들리는 중이면 그대로 둠)
 func shake_capped(amount: float, cap: float) -> void:
 	if _shake < cap:
@@ -693,6 +704,7 @@ func _update_feedback(delta: float, fx_dt: float) -> void:
 			_barrel.rotation.x = fmod(_barrel.rotation.x + _barrel_spin * _spin_power * fx_dt, TAU)
 	# 화면 흔들림: 세기의 제곱만큼 (작은 폭발은 살짝, 큰 폭발은 확실히). 거리에 비례해 화면상 크기를 맞춤
 	_shake = maxf(0.0, _shake - delta * 1.8)
+	_burst_cd = maxf(0.0, _burst_cd - delta)
 	var amp: float = _shake * _shake * 0.9 * cam_dist / run.cfg.camera_distance
 	if amp > 0.0001:
 		camera.h_offset = _base_h_offset + amp * sin(_time * 71.0) * cos(_time * 23.0)
