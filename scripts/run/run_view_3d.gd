@@ -18,10 +18,14 @@ const TINT_SHADER: Shader = preload("res://assets/shaders/tinted.gdshader")
 const MONSTER_MODELS: Dictionary = {
 	"slime": "slime", "runner": "zombie", "beetle": "golem", "bomber": "mage",
 	"slime_king": "slime_king", "carapace_queen": "golem_boss",
+	"cactling": "cactling", "scorpion": "scorpion", "scarab": "scarab", "powder_jar": "powder_jar",
+	"giant_scorpion": "giant_scorpion", "sand_worm": "sand_worm",
 }
 const MONSTER_ANIM: Dictionary = {
 	"slime": "bounce", "runner": "waddle", "beetle": "stomp", "bomber": "hover",
 	"slime_king": "bounce", "carapace_queen": "stomp",
+	"cactling": "bounce", "scorpion": "waddle", "scarab": "stomp", "powder_jar": "waddle",
+	"giant_scorpion": "waddle", "sand_worm": "stomp",
 }
 ## 판정 반경 대비 그리기 배율 (가늘고 작은 모델을 알아보기 쉽게, 판정은 그대로)
 ## 카메라가 멀어진 뒤(원거리 사격 시점) 작게 보이지 않도록 모든 몬스터를 MONSTER_VIS_BASE 배로 그립니다.
@@ -31,7 +35,7 @@ const CANNON_MODEL_WALL_R: float = 0.8
 const CANNON_VIS: float = CannonRun.CANNON_RADIUS * PX / CANNON_MODEL_WALL_R
 ## 포탑 모델 기준 반경 (포신 위치 계산용, 모델 좌표)
 const TURRET_MODEL_R: float = 0.48
-const MONSTER_VIS_SCALE: Dictionary = {"runner": 1.3, "bomber": 1.2}
+const MONSTER_VIS_SCALE: Dictionary = {"runner": 1.3, "bomber": 1.2, "scorpion": 1.3, "powder_jar": 1.2, "giant_scorpion": 1.4}
 
 var run: CannonRun
 var camera: Camera3D
@@ -169,7 +173,7 @@ func _build_environment() -> void:
 	var reg: Dictionary = run.region
 	sky_mat.sky_top_color = reg.get("sky_top", Color(0.32, 0.56, 0.9))
 	sky_mat.sky_horizon_color = reg.get("sky_horizon", Color(0.78, 0.87, 0.95))
-	sky_mat.ground_horizon_color = Color(0.6, 0.72, 0.6)
+	sky_mat.ground_horizon_color = reg.get("sky_ground", Color(0.6, 0.72, 0.6))
 	sky_mat.ground_bottom_color = Color(0.25, 0.4, 0.22)
 	var sky: Sky = Sky.new()
 	sky.sky_material = sky_mat
@@ -451,19 +455,22 @@ func _build_props() -> void:
 			var d: float = rng.randf_range(4.0, spawn_m * 1.8)
 			var s: float = rng.randf_range(0.15, 0.3) if d < spawn_m + 1.0 else rng.randf_range(0.5, 1.5)
 			_place(rock, _polar(rng, d), s, rng.randf() * TAU, d > spawn_m)
-	var mountain: Mesh = _load_model("mountain", mat, mat)
+	var mountain: Mesh = _load_model(String(run.region.get("backdrop", "mountain")), mat, mat)
 	if mountain != null:
 		for i in 9:
 			var a: float = TAU * float(i) / 9.0 + rng.randf_range(-0.2, 0.2)
 			var d: float = rng.randf_range(spawn_m * 3.2, spawn_m * 3.9)
 			_place(mountain, Vector3(cos(a) * d, 0, sin(a) * d), rng.randf_range(2.2, 3.4), rng.randf() * TAU, false)
-	var castle: Mesh = _load_model("castle", mat, mat)
+	var landmark: String = String(run.region.get("landmark", "castle"))
+	var castle: Mesh = _load_model(landmark, mat, mat) if landmark != "" else null
 	if castle != null:
 		var a: float = deg_to_rad(-110.0)
 		_place(castle, Vector3(cos(a) * spawn_m * 2.3, 0, sin(a) * spawn_m * 2.3), 2.6, -a - PI * 0.5, false)
 	# 풀과 꽃은 수가 많아 MultiMesh로 그립니다.
-	for spec in [["grass", 6000, 1.2, 2.2], ["flower", 1500, 1.0, 1.6]]:
-		var m: Mesh = _load_model(spec[0], mat, mat)
+	for spec in [[run.region.get("grass_model", "grass"), 6000, 1.2, 2.2], [run.region.get("flower_model", "flower"), 1500, 1.0, 1.6]]:
+		if String(spec[0]) == "":
+			continue
+		var m: Mesh = _load_model(String(spec[0]), mat, mat)
 		if m == null:
 			continue
 		var count: int = int(float(spec[1]) * float(run.region.get("grass", 1.0)))

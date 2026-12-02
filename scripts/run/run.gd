@@ -54,7 +54,7 @@ class Monster:
 	var frozen_time: float = 0.0 ## 빙결로 멈춘 남은 시간
 	var corrode_time: float = 0.0 ## 부식탄: 남은 부식 시간 (받는 피해 증가)
 	var summon_timer: float = 6.0
-	var split_done: bool = false
+	var split_done: bool = false ## 보스의 체력 50% 변신(분열, 격노)을 이미 했는지
 	var flash: float = 0.0
 	var dead: bool = false
 
@@ -242,7 +242,8 @@ func _ready() -> void:
 	hud = RunHud.new()
 	hud.run = self
 	add_child(hud)
-	Audio.play_music("battle")
+	Audio.battle_track = String(region.get("music", "battle"))
+	Audio.play_music(Audio.battle_track)
 	_start_wave(1)
 
 
@@ -720,7 +721,7 @@ func _spawn_boss(id: String, mid: bool = false) -> void:
 	spawn_queue.append(m)
 	boss_ref = m
 	Audio.play("boss_appear")
-	Audio.play_music("boss")
+	Audio.play_music(String(region.get("boss_music", "boss")))
 	boss_intro_ref = m
 	boss_intro_time = BOSS_INTRO_DURATION
 	aiming_skill = -1
@@ -882,6 +883,14 @@ func _update_monsters(dt: float) -> void:
 				var n_sum: int = int(round(3.0 * maxf(1.0, horde_mult() * 0.5)))
 				for i in n_sum:
 					_spawn_monster("beetle", false, m.pos + Vector2.from_angle(rng.randf() * TAU) * (m.radius + 20.0))
+		elif m.boss == "sand_worm":
+			# 모래 군주: 7초마다 모래 속에서 전갈 무리를 불러냄
+			m.summon_timer -= dt
+			if m.summon_timer <= 0.0:
+				m.summon_timer = 7.0
+				var n_sc: int = int(round(4.0 * maxf(1.0, horde_mult() * 0.5)))
+				for i in n_sc:
+					_spawn_monster("scorpion", false, m.pos + Vector2.from_angle(rng.randf() * TAU) * (m.radius + 25.0))
 		# 미끼 신호기: 미끼 반경 안의 일반 적은 대포 대신 미끼로 가서 머묾 (공격하지 않음)
 		if _lured(m):
 			var to_d: Vector2 = decoy_pos - m.pos
@@ -1194,6 +1203,12 @@ func _damage(m: Monster, amount: float, crit: bool, proc: bool, show: bool) -> v
 		var n_split: int = int(round(10.0 * maxf(1.0, horde_mult() * 0.5)))
 		for i in n_split:
 			_spawn_monster("slime", false, m.pos + Vector2.from_angle(TAU * i / float(n_split)) * (m.radius + 15.0 + 8.0 * float(i % 3)))
+	if m.boss == "giant_scorpion" and not m.split_done and m.hp < m.max_hp * 0.5:
+		# 붉은 전갈: 체력 절반에서 격노해 빨라지고 집게가 세짐
+		m.split_done = true
+		m.speed *= 1.6
+		m.dps *= 1.3
+		_add_float(m.pos + Vector2(0, -m.radius - 10.0), "격노!", Color(1, 0.4, 0.3))
 	if m.hp <= 0.0:
 		_kill(m, proc)
 

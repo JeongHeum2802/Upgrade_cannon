@@ -1,7 +1,7 @@
 class_name RegionTable
 extends RefCounted
 ## 지역(맵) 정의. 지역을 늘리려면 REGIONS 에 항목을 하나 추가하면 됩니다.
-## 지금은 맵 확장 구조만 열어 둔 단계라 지역 2·3은 지역 1의 몬스터·모델·배경을 색과 수치만 바꿔 재사용합니다.
+## 지역 2(모래 유적)는 전용 몬스터·보스·소품·배경음을 씁니다. 지역 3은 아직 지역 1의 것을 색과 수치만 바꿔 재사용합니다.
 ##
 ## 항목
 ##   id, name, desc            표시용
@@ -12,8 +12,11 @@ extends RefCounted
 ##   mid_boss, region_boss     웨이브 10 / 20 보스 id (MonsterTable.BOSSES)
 ##   requires                  이 지역을 열려면 클리어해야 하는 지역 id ("" 이면 처음부터)
 ##   ground                    바닥 그라디언트 색 4개 (어두움 → 밝음 → 흙)
-##   sky_top, sky_horizon      하늘색, fog 안개색, sun 햇빛색
-##   props                     소품 비율 {"tree_round", "tree_pine", "bush"} 가중치, rocks 바위 수 배율, grass 풀·꽃 수 배율
+##   sky_top, sky_horizon      하늘색, fog 안개색, sun 햇빛색, sky_ground 지평선 아래 하늘색 (선택)
+##   props                     소품 비율 {모델 이름: 가중치}, rocks 바위 수 배율, grass 풀·꽃 수 배율
+##   backdrop, landmark        먼 배경 모델 (기본 mountain) 과 랜드마크 모델 (기본 castle, "" 이면 없음)
+##   grass_model, flower_model 바닥에 깔리는 풀과 꽃 모델 (기본 grass, flower, "" 이면 없음)
+##   music, boss_music         전투·보스 배경음 이름 (assets/audio/music/<이름>.wav, 기본 battle, boss)
 
 const REGIONS: Array[Dictionary] = [
 	{
@@ -27,14 +30,19 @@ const REGIONS: Array[Dictionary] = [
 		"props": {"tree_round": 3.0, "tree_pine": 1.0, "bush": 2.0}, "rocks": 1.0,
 	},
 	{
-		"id": "dusk_forest", "name": "황혼의 숲", "desc": "해 질 녘 침엽수림. 러너와 마법사가 일찍, 더 많이 나옵니다.",
+		# id 는 저장 파일 호환 때문에 예전 이름(황혼의 숲) 그대로 둡니다.
+		"id": "dusk_forest", "name": "모래 유적", "desc": "뜨거운 사막의 옛 유적. 전갈 떼와 화약 항아리, 모래 군주가 기다립니다.",
 		"mult": 1.3, "chip_mult": 1.5,
-		"weights": {"runner": 9.0, "bomber": 4.0}, "first_wave": {"bomber": 6},
-		"mid_boss": "slime_king", "region_boss": "carapace_queen", "requires": "grassland",
-		"ground": [Color(0.17, 0.27, 0.13), Color(0.24, 0.33, 0.15), Color(0.33, 0.38, 0.18), Color(0.45, 0.36, 0.24)],
-		"sky_top": Color(0.32, 0.27, 0.52), "sky_horizon": Color(0.98, 0.62, 0.4),
-		"fog": Color(0.8, 0.55, 0.45), "sun": Color(1.0, 0.7, 0.45),
-		"props": {"tree_round": 1.0, "tree_pine": 5.0, "bush": 1.5}, "rocks": 0.8,
+		"weights": {"slime": 0.0, "runner": 0.0, "beetle": 0.0, "bomber": 0.0,
+			"cactling": 10.0, "scorpion": 8.0, "scarab": 3.0, "powder_jar": 3.5},
+		"first_wave": {},
+		"mid_boss": "giant_scorpion", "region_boss": "sand_worm", "requires": "grassland",
+		"ground": [Color(0.62, 0.46, 0.27), Color(0.74, 0.58, 0.35), Color(0.83, 0.68, 0.43), Color(0.7, 0.5, 0.32)],
+		"sky_top": Color(0.3, 0.55, 0.88), "sky_horizon": Color(0.98, 0.86, 0.66),
+		"fog": Color(0.95, 0.84, 0.66), "sun": Color(1.0, 0.92, 0.75), "sky_ground": Color(0.9, 0.78, 0.56),
+		"props": {"cactus": 3.0, "ruin_pillar": 1.5}, "rocks": 0.7, "grass": 0.2,
+		"backdrop": "mesa", "landmark": "pyramid", "grass_model": "dry_grass", "flower_model": "pebble",
+		"music": "battle_desert", "boss_music": "boss_desert",
 	},
 	{
 		"id": "crystal_canyon", "name": "수정 협곡", "desc": "바위투성이 협곡. 단단한 골렘이 웨이브 3부터 몰려옵니다.",
