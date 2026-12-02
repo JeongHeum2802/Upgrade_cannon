@@ -152,89 +152,7 @@ def reeds():
 # C. 얼음 설원
 # =====================================================================
 
-def snowball_parts():
-    part("sphere", (0, 0, 0.8), (0.85, 0.85, 0.8), "#f4f8ff", seg=16, rings=10, smooth=True, jitter=0.0)
-    for sx in (-1, 1):
-        part("sphere", (sx * 0.25, -0.75, 1.0), (0.08, 0.05, 0.08), "#1a1a22", smooth=True, jitter=0.0)
-        part("cyl", (sx * 0.95, 0, 1.0), (0.03, 0.03, 0.35), "#6a4a30", seg=4, rot=(0, sx * 60, 0))
-    part("cone", (0, -0.95, 0.85), (0.08, 0.08, 0.22), "#ff8a2a", seg=6, depth=2.0, rot=(90, 0, 0))
-    for i in range(5):
-        part("sphere", ((i - 2) * 0.1, -0.78, 0.62 - abs(i - 2) * -0.03), (0.035, 0.03, 0.035), "#1a1a22", smooth=True, jitter=0.0)
-    part("cyl", (0, 0, 1.55), (0.5, 0.5, 0.04), "#3a6ad8", seg=12)
-    part("sphere", (0, 0, 1.6), (0.4, 0.4, 0.25), "#3a6ad8", smooth=True, jitter=0.0)
-    part("sphere", (0, 0, 1.9), (0.12, 0.12, 0.12), "#ffffff", smooth=True, jitter=0.0)
-
-
-def wolf_parts():
-    fur, dark = "#b8c8dc", "#7a8ca8"
-    bevel(part("cube", (0, 0.2, 0.75), (0.38, 0.75, 0.32), fur), 0.12)
-    bevel(part("cube", (0, -0.7, 1.0), (0.3, 0.32, 0.28), fur), 0.1)
-    bevel(part("cube", (0, -1.05, 0.92), (0.16, 0.2, 0.14), dark), 0.05)
-    for sx in (-1, 1):
-        part("cone", (sx * 0.17, -0.65, 1.38), (0.1, 0.08, 0.16), fur, seg=4, depth=2.0)
-        part("cube", (sx * 0.14, -1.0, 1.08), (0.06, 0.02, 0.03), "#6effff", glow=True)
-        for y in (-0.3, 0.7):
-            bevel(part("cube", (sx * 0.24, y, 0.32), (0.1, 0.1, 0.32), dark), 0.03)
-    part("cone", (0, 1.1, 1.0), (0.15, 0.15, 0.4), fur, seg=6, depth=2.0, rot=(-60, 0, 0))
-    for i in range(4):
-        part("cone", (0, -0.2 + i * 0.3, 1.1), (0.07, 0.07, 0.14), "#e8f4ff", seg=4, depth=2.0, glow=True)
-
-
-def mammoth_parts():
-    fur, dark = "#7a5236", "#5a3a24"
-    part("sphere", (0, 0.15, 1.0), (0.95, 1.1, 0.8), fur, seg=12, rings=8, jitter=0.08)
-    part("sphere", (0, -0.85, 1.25), (0.55, 0.5, 0.5), fur, seg=12, rings=8, jitter=0.06)
-    part("cyl", (0, -1.3, 0.75), (0.12, 0.12, 0.45), dark, seg=6, rot=(15, 0, 0))
-    for sx in (-1, 1):
-        part("cone", (sx * 0.32, -1.3, 0.85), (0.08, 0.08, 0.5), "#f4ecd8", seg=6, depth=2.0, rot=(-130, sx * 10, 0))
-        part("sphere", (sx * 0.55, -0.7, 1.35), (0.06, 0.32, 0.38), dark, smooth=True, jitter=0.0)
-        part("sphere", (sx * 0.2, -1.28, 1.42), (0.06, 0.04, 0.05), "#1a1010", smooth=True, jitter=0.0)
-        for y in (-0.4, 0.7):
-            part("cyl", (sx * 0.5, y, 0.28), (0.22, 0.22, 0.28), dark, seg=8)
-    part("sphere", (0, 0.2, 1.75), (0.7, 0.85, 0.12), "#f4f8ff", smooth=True, jitter=0.0)
-
-
-def wisp_parts():
-    part("ico", (0, 0, 0.9), (0.55, 0.55, 0.6), "#8ae8ff", subdiv=1, glow=True)
-    for i in range(8):
-        a = i * math.tau / 8
-        part("cone", (math.cos(a) * 0.55, math.sin(a) * 0.55, 0.9 + (i % 2) * 0.3 - 0.15), (0.12, 0.12, 0.35), "#d8f8ff", seg=4, depth=2.0,
-             rot=(-math.sin(a) * 90, math.cos(a) * 90, 0))
-    part("cone", (0, 0, 1.55), (0.15, 0.15, 0.35), "#d8f8ff", seg=4, depth=2.0)
-    for sx in (-1, 1):
-        part("sphere", (sx * 0.18, -0.52, 1.0), (0.08, 0.04, 0.1), "#0a2a4a", smooth=True, jitter=0.0)
-
-
-def big_snowman_parts():
-    part("sphere", (0, 0, 0.85), (1.0, 1.0, 0.85), "#f4f8ff", seg=16, rings=10, smooth=True, jitter=0.0)
-    part("sphere", (0, 0, 2.0), (0.72, 0.72, 0.62), "#f4f8ff", seg=16, rings=10, smooth=True, jitter=0.0)
-    part("sphere", (0, 0, 2.9), (0.52, 0.52, 0.48), "#f4f8ff", seg=16, rings=10, smooth=True, jitter=0.0)
-    part("cyl", (0, 0, 3.32), (0.62, 0.62, 0.04), "#202028", seg=14)
-    part("cyl", (0, 0, 3.65), (0.38, 0.38, 0.32), "#202028", seg=14)
-    part("cyl", (0, 0, 3.4), (0.39, 0.39, 0.06), "#d83a3a", seg=14)
-    part("torus", (0, 0, 2.5), (0.6, 0.6, 0.6), "#d83a3a", seg=14, r2=0.12)
-    for sx in (-1, 1):
-        part("sphere", (sx * 0.18, -0.46, 3.0), (0.08, 0.04, 0.08), "#3ac8ff", glow=True, smooth=True, jitter=0.0)
-        part("cyl", (sx * 1.1, 0, 2.2), (0.05, 0.05, 0.6), "#6a4a30", seg=4, rot=(0, sx * 55, 0))
-    part("cone", (0, -0.62, 2.88), (0.1, 0.1, 0.3), "#ff8a2a", seg=6, depth=2.0, rot=(90, 0, 0))
-    for z in (0.9, 1.6, 2.0):
-        part("sphere", (0, -0.95 if z < 1 else -0.7, z), (0.07, 0.04, 0.07), "#202028", smooth=True, jitter=0.0)
-
-
-def yeti_parts():
-    fur, face = "#eef4fb", "#7ab0d8"
-    part("sphere", (0, 0.05, 1.3), (1.0, 0.8, 1.05), fur, seg=12, rings=8, jitter=0.07)
-    for sx in (-1, 1):
-        part("cyl", (sx * 0.45, 0.05, 0.3), (0.3, 0.3, 0.32), fur, seg=8, jitter=0.07)
-        part("sphere", (sx * 1.1, -0.2, 1.4), (0.35, 0.35, 0.6), fur, seg=10, rings=6, jitter=0.07)
-        part("sphere", (sx * 1.2, -0.35, 0.65), (0.35, 0.35, 0.32), face, seg=10, rings=6)
-        part("cone", (sx * 0.55, 0.0, 2.55), (0.12, 0.12, 0.3), "#3ac8ff", seg=5, depth=2.0, glow=True, rot=(0, sx * 25, 0))
-    part("sphere", (0, -0.55, 2.05), (0.5, 0.25, 0.42), face, seg=12, rings=8, smooth=True, jitter=0.0)
-    for sx in (-1, 1):
-        part("sphere", (sx * 0.2, -0.78, 2.18), (0.08, 0.04, 0.06), "#ffffff", glow=True, smooth=True, jitter=0.0)
-    part("cube", (0, -0.8, 1.9), (0.22, 0.02, 0.06), "#1a2a4a")
-    for tx in (-0.15, 0.15):
-        part("cone", (tx, -0.82, 1.84), (0.04, 0.02, 0.08), "#ffffff", seg=4, depth=2.0, rot=(180, 0, 0))
+# 몬스터는 build_assets.py 에 있습니다 (snowling_parts, ice_wolf_parts, mammoth_parts, frost_wisp_parts, big_snowman_parts, yeti_parts).
 
 
 def snowy_pine():
@@ -278,7 +196,7 @@ CONCEPTS = {
     "C_snow": {
         "ground": "#dde8f2", "ground2": "#eef4fa", "sky": (0.62, 0.74, 0.9), "sun": (0.9, 0.95, 1.0), "sun_e": 3.2,
         "props": [(snowy_pine, 1.1), (ice_spike, 1.0), (drift, 1.0), (snowy_pine, 0.8)],
-        "lineup": [(snowball_parts, 0.8), (wolf_parts, 0.8), (mammoth_parts, 1.0), (wisp_parts, 0.8)],
+        "lineup": [(snowling_parts, 0.8), (ice_wolf_parts, 0.8), (mammoth_parts, 1.0), (frost_wisp_parts, 0.8)],
         "mid": (big_snowman_parts, 1.3), "boss": (yeti_parts, 1.6),
     },
 }

@@ -30,6 +30,8 @@ const SFX: Dictionary = {
 	"die_mage": [-10.0, 0.06, 0.1, 4, "SFX"],
 	"die_shell": [-11.0, 0.045, 0.12, 5, "SFX"],
 	"die_pot": [-9.0, 0.06, 0.1, 4, "SFX"],
+	"die_snow": [-11.0, 0.04, 0.12, 5, "SFX"],
+	"die_ice": [-10.0, 0.06, 0.1, 4, "SFX"],
 	"pickup_scrap": [-20.0, 0.045, 0.12, 4, "SFX"],
 	"pickup_core": [-10.0, 0.1, 0.03, 3, "SFX"],
 	"upgrade": [-6.0, 0.03, 0.0, 3, "UI"],
@@ -49,10 +51,11 @@ const SFX: Dictionary = {
 	"shockwave": [-4.0, 0.3, 0.0, 1, "SFX"],
 	"overdrive": [-5.0, 0.3, 0.0, 1, "SFX"],
 }
-const MUSIC_DB: Dictionary = {"lobby": -9.0, "battle": -11.0, "boss": -10.0, "battle_desert": -11.0, "boss_desert": -10.0}
+const MUSIC_DB: Dictionary = {"lobby": -9.0, "battle": -11.0, "boss": -10.0, "battle_desert": -11.0, "boss_desert": -10.0, "battle_winter": -10.0, "boss_winter": -10.0}
 ## 몬스터 종류 → 처치 소리
 const DEATH_SOUNDS: Dictionary = {"slime": "die_slime", "runner": "die_zombie", "beetle": "die_golem", "bomber": "die_mage",
-	"cactling": "die_slime", "scorpion": "die_shell", "scarab": "die_shell", "powder_jar": "die_pot"}
+	"cactling": "die_slime", "scorpion": "die_shell", "scarab": "die_shell", "powder_jar": "die_pot",
+	"snowling": "die_snow", "ice_wolf": "die_zombie", "mammoth": "die_golem", "frost_wisp": "die_ice"}
 
 var volumes: Dictionary = {"Master": 0.8, "Music": 0.6, "SFX": 0.8, "UI": 0.8}
 
