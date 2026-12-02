@@ -731,6 +731,10 @@ const SKILL_ART: Dictionary = {
 	"barrage": "skill_barrage", "shockwave": "ws_skill_shockwave",
 	"overdrive": "ws_skill_overdrive", "prism_burst": "skill_prism_burst",
 	"beam_expand": "skill_beam_expand", "shell_zone": "skill_shell_zone",
+	"repair": "skill_repair", "decoy": "skill_decoy", "salvage_rush": "skill_salvage_rush",
+	"burst_rounds": "skill_burst_rounds", "bullet_storm": "skill_bullet_storm", "snipe": "skill_snipe",
+	"ramp_lock": "skill_ramp_lock", "sweep": "skill_sweep", "discharge": "skill_discharge",
+	"gravity_shell": "skill_gravity_shell", "creeping": "skill_creeping", "lock_on": "skill_lock_on",
 }
 
 
