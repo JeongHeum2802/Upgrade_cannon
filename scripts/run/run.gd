@@ -85,7 +85,7 @@ class Pickup:
 
 
 class Fx:
-	var kind: String = "" ## ring, beam, bolt, barrage
+	var kind: String = "" ## beam (철갑 저격), rail (레일건). 나머지 연출은 vfx 시그널 → RunVfx3D
 	var pos: Vector2
 	var to: Vector2
 	var radius: float = 0.0
@@ -919,7 +919,6 @@ func _update_monsters(dt: float) -> void:
 				_hurt_cannon(m.explode)
 				Audio.play("cannon_hurt")
 				vfx.emit(&"explode", m.pos, Vector2.ZERO, area(40.0), m.color)
-				_add_fx("ring", m.pos, area(40.0), 0.3, Color(1, 0.4, 0.2))
 				m.dead = true # 자폭은 드롭 없음
 			else:
 				_hurt_cannon(m.dps * dt)
@@ -1135,9 +1134,9 @@ func _update_bullets(dt: float) -> void:
 		_hit_split_gen = 0
 
 
-## fx_kind: 3D 이펙트 종류. 연쇄 폭발 모듈은 &"explode_chain" (화면 흔들림을 약하게)
+## fx_kind: 3D 이펙트 종류. 연쇄 폭발 모듈은 &"explode_chain" (화면 흔들림을 약하게), 과부하 방출 &"discharge",
+## 중력탄 &"gravity_boom", 여진 &"aftershock" (보기만 다르고 피해는 같음)
 func _explode(pos: Vector2, radius: float, dmg: float, crit: bool, primary: bool, fx_kind: StringName = &"explode") -> void:
-	_add_fx("ring", pos, radius, 0.25, Color(1.0, 0.6, 0.2))
 	Audio.play("explosion", 1.0, -4.0 if radius < 80.0 else 0.0)
 	vfx.emit(fx_kind, pos, Vector2.ZERO, radius, Color.WHITE)
 	for idx in _query(pos, radius):
@@ -1165,7 +1164,7 @@ func _apply_on_hit(m: Monster, dmg: float) -> void:
 			if m.frost_hits >= 3:
 				m.frost_hits = 0
 				m.frozen_time = 1.0
-				_add_fx("ring", m.pos, m.radius * 1.3, 0.3, Color(0.7, 0.95, 1.0))
+				vfx.emit(&"freeze", m.pos, Vector2.ZERO, m.radius, Color.WHITE)
 		m.slow_time = 2.0
 		m.slow_amount = 0.3 + 0.05 * (frost - 1)
 	var chain: int = module_level("mod_chain")
@@ -1182,7 +1181,7 @@ func _apply_on_hit(m: Monster, dmg: float) -> void:
 			var o: Monster = monsters[idx]
 			if o == m or o.dead or o.pos.distance_to(from) > area(120.0):
 				continue
-			_add_fx("bolt", from, 0.0, 0.12, Color(0.7, 0.8, 1.0), o.pos)
+			vfx.emit(&"zap", from, o.pos, 0.0, Color(0.7, 0.8, 1.0))
 			_damage(o, chain_dmg, false, true, true)
 			hits -= 1
 
@@ -1261,7 +1260,7 @@ func _kill(m: Monster, proc: bool) -> void:
 	# 불길 번짐 (화염탄 5단계): 불타던 적이 죽으면 주변 적에게 화상이 옮겨 붙음
 	if m.burn_time > 0.0 and module_maxed("mod_fire"):
 		var r_fire: float = area(60.0)
-		_add_fx("ring", m.pos, r_fire, 0.3, Color(1.0, 0.5, 0.15))
+		vfx.emit(&"fire_spread", m.pos, Vector2.ZERO, r_fire, Color.WHITE)
 		for idx in _query(m.pos, r_fire):
 			var o: Monster = monsters[idx]
 			if o == m or o.dead or o.pos.distance_to(m.pos) > r_fire + o.radius:
@@ -1273,6 +1272,7 @@ func _kill(m: Monster, proc: bool) -> void:
 	var gen: int = _hit_split_gen
 	if split > 0 and (gen == 0 or (gen == 1 and split >= CardLibrary.MAX_MODULE_LEVEL)):
 		var base_a: float = rng.randf() * TAU
+		vfx.emit(&"split", m.pos, Vector2.ZERO, 0.0, Color.WHITE)
 		for i in 3:
 			var b: Bullet = Bullet.new()
 			b.pos = m.pos
@@ -1401,7 +1401,7 @@ func cast_skill(idx: int, at: Vector2) -> void:
 			pending_barrages.append({"pos": at, "t": 1.0})
 			Audio.play("barrage_call")
 		"shockwave":
-			_add_fx("ring", CANNON_POS, area(220.0), 0.4, Color(0.6, 0.8, 1.0))
+			vfx.emit(&"shockwave", CANNON_POS, Vector2.ZERO, area(220.0), Color.WHITE)
 			Audio.play("shockwave")
 			for m in monsters:
 				if m.dead or m.boss != "":
@@ -1429,13 +1429,13 @@ func cast_skill(idx: int, at: Vector2) -> void:
 			var max_hp: float = get_stat("max_hp")
 			cannon_hp = minf(max_hp, cannon_hp + max_hp * 0.25)
 			repair_guard_time = 6.0
-			_add_fx("ring", CANNON_POS, CANNON_RADIUS * 1.6, 0.5, Color(0.5, 1.0, 0.6))
+			vfx.emit(&"repair", CANNON_POS, Vector2.ZERO, 0.0, Color.WHITE)
 			_add_float(CANNON_POS + Vector2(0, -90), "수리 +25%", Color(0.5, 1.0, 0.6))
 			Audio.play("overdrive", 0.7)
 		"decoy":
 			decoy_time = 7.0
 			decoy_pos = at
-			_add_fx("ring", at, area(DECOY_RADIUS), 0.5, Color(1.0, 0.9, 0.3))
+			vfx.emit(&"decoy", at, Vector2.ZERO, area(DECOY_RADIUS), Color.WHITE)
 			Audio.play("barrage_call", 1.3)
 		"salvage_rush":
 			salvage_rush_time = 12.0
@@ -1454,8 +1454,9 @@ func cast_skill(idx: int, at: Vector2) -> void:
 			aim_angle = dir.angle()
 			var end: Vector2 = CANNON_POS + dir * get_stat("range") * 2.0
 			var roll: Array = _roll_damage()
-			_add_fx("beam", CANNON_POS, 0.0, 0.35, Color(1.0, 0.9, 0.6), end)
+			_add_fx("beam", CANNON_POS, 12.0, 0.35, Color(1.0, 0.85, 0.5), end)
 			vfx.emit(&"muzzle_heavy", CANNON_POS + dir * 2.0, dir, 9.0, Color.WHITE)
+			vfx.emit(&"snipe", CANNON_POS, dir, 12.0, Color(1.0, 0.82, 0.45))
 			Audio.play("railgun")
 			_line_damage(CANNON_POS, end, float(roll[0]) * 12.0, bool(roll[1]), true, true, 12.0)
 		"sweep":
@@ -1467,7 +1468,7 @@ func cast_skill(idx: int, at: Vector2) -> void:
 			if wl == null or wl.primary == null or wl.primary.dead:
 				return # 조사 중인 적이 없으면 쓰지 않음 (재사용 대기 없음)
 			var roll_d: Array = _roll_damage()
-			_explode(wl.primary.pos, area(100.0), float(roll_d[0]) * 9.0, bool(roll_d[1]), false)
+			_explode(wl.primary.pos, area(100.0), float(roll_d[0]) * 9.0, bool(roll_d[1]), false, &"discharge")
 		"gravity_shell":
 			gravity_time = GRAVITY_TIME
 			gravity_pos = at
@@ -1487,6 +1488,7 @@ func cast_skill(idx: int, at: Vector2) -> void:
 			lock_on_time = 10.0
 			Audio.play("overdrive", 0.8)
 	skill_cd[s] = float(CardLibrary.SKILL_INFO[s]["cooldown"])
+	vfx.emit(&"cast", CANNON_POS, Vector2.ZERO, 0.0, RunVfx3D.CAST_COLORS.get(s, Color.WHITE))
 
 
 ## 포화 지대 (박격포 기본 스킬): 6초 동안 지정한 곳(반경 120)에 0.3초마다 포탄 한 발 (반경 50, 공격력 ×2.5)
@@ -1588,7 +1590,7 @@ func _update_gravity(dt: float) -> void:
 			m.pos += d / dl * minf(area(160.0) * dt, dl)
 	if gravity_time <= 0.0:
 		var roll: Array = _roll_damage()
-		_explode(gravity_pos, area(100.0), float(roll[0]) * 6.0, bool(roll[1]), false)
+		_explode(gravity_pos, area(100.0), float(roll[0]) * 6.0, bool(roll[1]), false, &"gravity_boom")
 
 
 ## 궤도 드론이 지금 있는 자리 (1대 또는 편대 비행 2대)
@@ -1629,7 +1631,7 @@ func _update_drones(dt: float) -> void:
 		b.primary = false
 		b.radius = 5.0
 		bullets.append(b)
-		_add_fx("ring", from, 10.0, 0.2, Color(0.6, 0.9, 1.0))
+		vfx.emit(&"drone_fire", from, b.vel.normalized(), 0.0, Color.WHITE)
 		if i == 1:
 			drone_wing_shots += 1
 
@@ -1654,11 +1656,11 @@ func _update_static(dt: float) -> void:
 		if m.dead or m.pos.distance_to(CANNON_POS) > r + m.radius:
 			continue
 		if hit < 8:
-			_add_fx("bolt", CANNON_POS, 0.0, 0.12, Color(0.6, 0.9, 1.0), m.pos)
+			vfx.emit(&"zap", CANNON_POS, m.pos, 0.0, Color(0.55, 0.88, 1.0))
 		_damage(m, dmg, false, true, true)
 		hit += 1
 	if hit > 0:
-		_add_fx("ring", CANNON_POS, r, 0.2, Color(0.6, 0.9, 1.0, 0.6))
+		vfx.emit(&"static_pulse", CANNON_POS, Vector2.ZERO, r, Color.WHITE)
 		if maxed:
 			static_high_pulses += 1
 

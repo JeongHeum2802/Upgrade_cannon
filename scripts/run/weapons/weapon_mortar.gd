@@ -78,7 +78,7 @@ func _land(s: Dictionary) -> void:
 	var pos: Vector2 = s["to"]
 	var dmg: float = float(s["dmg"])
 	var radius: float = float(s["radius"])
-	run._explode(pos, radius, dmg, bool(s["crit"]), bool(s["primary"]))
+	run._explode(pos, radius, dmg, bool(s["crit"]), bool(s["primary"]), &"aftershock" if int(s["after"]) > 0 else &"explode")
 	if int(s["after"]) > 0:
 		return
 	# 집속탄 (진화): 주변에 작은 폭발 cluster 개 (피해 40%, 반경 절반, 명중 효과 없음)

@@ -743,6 +743,7 @@ func _process(delta: float) -> void:
 	_update_bullets()
 	_update_pickups()
 	_update_ground_marks()
+	_vfx.late_update(fx_dt)
 	_overlay.queue_redraw()
 
 
@@ -902,21 +903,12 @@ func _update_ground_marks() -> void:
 		var c: Color = f.color
 		c.a = t
 		match f.kind:
-			"ring":
-				_ring(f.pos, f.radius * (1.2 - 0.4 * t), 0.1 * run.cfg.area_mult, c, 28)
-			"beam":
-				_line(f.pos, f.to, (0.12 * t + 0.03) * run.cfg.area_mult, c, 0.55)
-			"bolt":
-				_line(f.pos, f.to, 0.05 * run.cfg.area_mult, c, 0.35)
-			"rail":
+			"beam", "rail":
 				# 레일건 자국: 바닥에 옅게 남는 그을린 빛 (광선 자체는 _draw_beams)
 				var lc: Color = f.color.lightened(0.2)
 				_line(f.pos + (f.to - f.pos).normalized() * 30.0, f.to, f.radius * 2.0 * PX * (0.6 + 0.4 * t), Color(lc.r, lc.g, lc.b, 0.18 * t), 0.03)
 	_draw_beams()
-	for b in run.pending_barrages:
-		var p: Vector2 = b["pos"]
-		_ring(p, run.area(90.0), 0.06 * run.cfg.area_mult, Color(1, 0.3, 0.2, 0.9), 40)
-		_ring(p, run.area(90.0) * float(b["t"]), 0.04 * run.cfg.area_mult, Color(1, 0.3, 0.2, 0.5), 40)
+	# 집중 포격·포화 지대·미끼·중력탄·드론·조준 표시는 RunVfx3D 가 발광 바닥 무늬로 그립니다 (late_update)
 	# 박격포 착탄 예고 원 (떨어질수록 안쪽 원이 커짐)
 	var wm: WeaponMortar = run.weapon as WeaponMortar
 	if wm != null:
@@ -924,31 +916,6 @@ func _update_ground_marks() -> void:
 			var k: float = 1.0 - clampf(float(sh["t"]) / maxf(0.01, float(sh["max_t"])), 0.0, 1.0)
 			_ring(sh["to"], float(sh["radius"]), 0.03 * run.cfg.area_mult, Color(1, 0.55, 0.2, 0.45), 24)
 			_ring(sh["to"], float(sh["radius"]) * k, 0.03 * run.cfg.area_mult, Color(1, 0.55, 0.2, 0.3), 24)
-	if run.shell_zone_time > 0.0:
-		_ring(run.shell_zone_pos, run.area(CannonRun.SHELL_ZONE_RADIUS), 0.06 * run.cfg.area_mult, Color(1, 0.3, 0.2, 0.8), 48)
-	for z in run.zone_shells:
-		_ring(z["to"], run.area(float(z.get("r", CannonRun.SHELL_ZONE_SPLASH))), 0.03 * run.cfg.area_mult, Color(1, 0.3, 0.2, 0.4), 20)
-	# 미끼 신호기: 미끼 자리와 끌어들이는 반경
-	if run.decoy_time > 0.0:
-		_ring(run.decoy_pos, 14.0, 0.08 * run.cfg.area_mult, Color(1, 0.9, 0.3, 0.95), 16)
-		_ring(run.decoy_pos, run.area(CannonRun.DECOY_RADIUS), 0.03 * run.cfg.area_mult, Color(1, 0.9, 0.3, 0.35), 48)
-	# 중력탄: 끌어모으는 반경이 점점 좁아짐
-	if run.gravity_time > 0.0:
-		var gk: float = run.gravity_time / CannonRun.GRAVITY_TIME
-		_ring(run.gravity_pos, run.area(CannonRun.GRAVITY_RADIUS), 0.05 * run.cfg.area_mult, Color(0.7, 0.4, 1.0, 0.8), 40)
-		_ring(run.gravity_pos, run.area(CannonRun.GRAVITY_RADIUS) * gk, 0.04 * run.cfg.area_mult, Color(0.7, 0.4, 1.0, 0.5), 40)
-	# 광선 회전: 사거리 끝까지 도는 광선
-	if run.sweep_time > 0.0:
-		var sw_end: Vector2 = CannonRun.CANNON_POS + Vector2.from_angle(run.sweep_angle) * run.get_stat("range")
-		var sc: Color = run.cannon_color().lightened(0.3)
-		_line(CannonRun.CANNON_POS, sw_end, 0.4 * run.cfg.area_mult, Color(sc.r, sc.g, sc.b, 0.4), 0.55)
-		_line(CannonRun.CANNON_POS, sw_end, 0.1 * run.cfg.area_mult, Color(1, 1, 1, 0.9), 0.56)
-	# 궤도 드론
-	for dp in run.drone_positions():
-		_ring(dp, 9.0, 0.06 * run.cfg.area_mult, Color(0.6, 0.9, 1.0, 0.95), 12)
-	if run.aiming_skill >= 0:
-		var aim_r: float = float(CannonRun.AIM_SKILLS.get(run.skills[run.aiming_skill], 90.0))
-		_ring(mouse_sim_pos(), run.area(aim_r), 0.05 * run.cfg.area_mult, Color(1, 1, 1, 0.7), 40)
 	_im.surface_end()
 
 
@@ -958,9 +925,9 @@ func _draw_beams() -> void:
 	var beams: PackedVector2Array = run.weapon.get_beams()
 	var rails: Array = []
 	for f in run.fxs:
-		if f.kind == "rail":
+		if f.kind == "rail" or f.kind == "beam":
 			rails.append(f)
-	if beams.is_empty() and rails.is_empty():
+	if beams.is_empty() and rails.is_empty() and run.sweep_time <= 0.0:
 		return
 	_beam_im.surface_begin(Mesh.PRIMITIVE_TRIANGLES, _beam_mat)
 	if not beams.is_empty():
@@ -979,8 +946,21 @@ func _draw_beams() -> void:
 			else:
 				_beam_quad(a, b, w, Color(lc.r, lc.g, lc.b, 1.0))
 			_vfx.laser_beam(a, b, lc, boost, _fx_dt)
+	# 광선 회전 (레이저 전용 스킬): 사거리 끝까지 도는 광선 + 지나간 자리에 남는 잔상 부채
+	if run.sweep_time > 0.0:
+		var sc: Color = run.cannon_color()
+		var rng_px: float = run.get_stat("range")
+		var sa: Vector3 = muzzle_world(Vector3(cos(run.sweep_angle), 0.0, sin(run.sweep_angle)))
+		for k in 6:
+			var ang: float = run.sweep_angle - 0.07 * float(k)
+			var end2: Vector2 = CannonRun.CANNON_POS + Vector2.from_angle(ang) * rng_px
+			var fall: float = 1.0 - float(k) / 6.0
+			var wk: float = (0.42 if k == 0 else 0.4) * run.cfg.area_mult
+			_beam_quad(sa if k == 0 else to_world(CannonRun.CANNON_POS + Vector2.from_angle(ang) * 40.0, 0.55), to_world(end2, 0.55), wk, Color(sc.r, sc.g, sc.b, (0.75 if k == 0 else 0.1 * fall)))
+		var sw_end: Vector3 = to_world(CannonRun.CANNON_POS + Vector2.from_angle(run.sweep_angle) * rng_px, 0.55)
+		_vfx.laser_beam(sa, sw_end, sc, 1.0, _fx_dt)
 	for f in rails:
-		# 레일건: 처음엔 넓고 눈부시다가 가늘어지며 사라짐 (radius = 판정 반폭 px)
+		# 레일건·철갑 저격: 처음엔 넓고 눈부시다가 가늘어지며 사라짐 (radius = 판정 반폭 px)
 		var t: float = clampf(f.life / f.max_life, 0.0, 1.0)
 		# 몸통 폭 ≈ 판정 폭, 바깥 번짐은 그 두 배 남짓 (광선 확장 중에는 판정 폭이 1.6배라 함께 커짐)
 		var w2: float = f.radius * 2.0 * PX

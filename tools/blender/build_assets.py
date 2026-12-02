@@ -858,6 +858,30 @@ def build_cannon_turret_laser_pierce():
 # 환경 (실제 크기 m)
 # =====================================================================
 
+def build_drone():
+    # 궤도 드론 모듈: 대포 둘레를 도는 작은 쿼드콥터. 앞 = Blender -Y (Godot +Z), 날개 끝까지 반경 약 1.
+    grey, dark, orange, red = "#7d8794", "#2f3138", "#ee8126", "#d8322f"
+    bevel(part("cube", (0, 0, 0), (0.34, 0.44, 0.13), grey, jitter=0.0), 0.1, 3)
+    bevel(part("cube", (0, 0.04, 0.14), (0.22, 0.28, 0.05), orange, jitter=0.0), 0.04, 2)
+    part("sphere", (0, -0.42, 0.0), (0.11, 0.06, 0.08), "#36dcff", seg=12, rings=6, smooth=True, glow=True, jitter=0.0)
+    part("cyl", (0, -0.4, 0.0), (0.15, 0.15, 0.04), dark, seg=14, rot=(90, 0, 0), jitter=0.0)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            ang = math.degrees(math.atan2(sy, sx))
+            ex, ey = sx * 0.68, sy * 0.68
+            part("cube", (ex * 0.55, ey * 0.55, 0.04), (0.34, 0.045, 0.035), dark, rot=(0, 0, ang), jitter=0.0)
+            part("cyl", (ex, ey, 0.06), (0.08, 0.08, 0.07), dark, seg=10, jitter=0.0)
+            part("cyl", (ex, ey, 0.13), (0.3, 0.3, 0.008), "#3d8fb0", seg=20, glow=True, jitter=0.0)
+            part("cube", (ex, ey, 0.14), (0.28, 0.025, 0.006), "#9fdcf0", rot=(0, 0, ang + 35), glow=True, jitter=0.0)
+    # 아래 미사일 두 발 (빨간 머리)
+    for sx in (-1, 1):
+        part("cyl", (sx * 0.2, 0.02, -0.16), (0.05, 0.05, 0.28), "#d9dde2", seg=8, rot=(90, 0, 0), jitter=0.0)
+        part("cone", (sx * 0.2, -0.3, -0.16), (0.05, 0.05, 0.05), red, seg=8, depth=2.0, r1=1.0, r2=0.0, rot=(90, 0, 0), jitter=0.0)
+    # 배 아래 엔진 빛
+    part("cyl", (0, 0.05, -0.13), (0.12, 0.12, 0.02), "#7fe8ff", seg=14, glow=True, jitter=0.0)
+    export("drone")
+
+
 def build_tree_round():
     part("cyl", (0, 0, 0.8), (0.17, 0.17, 0.8), "#6e4a2e", seg=7)
     part("cyl", (0.3, 0, 1.55), (0.07, 0.07, 0.4), "#6e4a2e", seg=6, rot=(0, 40, 0))
@@ -1687,7 +1711,7 @@ else:
                build_cannon_base, build_cannon_turret, build_cannon_barrel, build_cannon_barrel_gatling,
                build_cannon_barrel_shotgun, build_cannon_barrel_slug,
                build_cannon_turret_laser, build_cannon_turret_laser_prism, build_cannon_turret_laser_focus,
-               build_cannon_turret_laser_pierce,
+               build_cannon_turret_laser_pierce, build_drone,
                build_tree_round, build_tree_pine, build_bush, build_rock, build_grass, build_flower,
                build_mountain, build_castle, build_scrap, build_core, build_chip,
                build_cactling, build_scorpion, build_scarab, build_powder_jar, build_giant_scorpion, build_sand_worm,
