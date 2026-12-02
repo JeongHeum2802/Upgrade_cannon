@@ -871,6 +871,13 @@ func _update_ground_marks() -> void:
 				_line(f.pos, f.to, (0.12 * t + 0.03) * run.cfg.area_mult, c, 0.55)
 			"bolt":
 				_line(f.pos, f.to, 0.05 * run.cfg.area_mult, c, 0.35)
+			"rail":
+				# 레일건: 넓은 빛 기둥이 가늘어지며 사라짐 (radius = 판정 반폭 px)
+				var w: float = f.radius * 2.0 * PX
+				var lc: Color = f.color.lightened(0.3)
+				_line(f.pos, f.to, w * (0.35 + 0.65 * t), Color(lc.r, lc.g, lc.b, 0.35 * t), 0.54)
+				_line(f.pos, f.to, w * 0.45 * t, Color(lc.r, lc.g, lc.b, 0.7 * t), 0.55)
+				_line(f.pos, f.to, w * 0.15 * t + 0.03, Color(1, 1, 1, t), 0.56)
 	# 지속 레이저 광선 (무기가 제공하는 경우)
 	var beams: PackedVector2Array = run.weapon.get_beams()
 	if not beams.is_empty():

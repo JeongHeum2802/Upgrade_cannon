@@ -89,7 +89,7 @@ var _quality: int = 2
 var _mult: float = 1.0
 ## 한 프레임에 새로 만드는 이펙트 수 상한 (후반 무리에서 수백 번의 명중·처치가 몰려도 프레임이 버티게).
 ## 상한을 넘은 사건은 이펙트 없이 지나갑니다. 품질 배율(_mult)을 곱해 씁니다.
-const BUDGET: Dictionary = {&"muzzle": 3, &"hit": 10, &"kill": 6, &"explode": 4}
+const BUDGET: Dictionary = {&"muzzle": 3, &"hit": 10, &"kill": 6, &"explode": 4, &"rail": 2}
 var _budget: Dictionary = {}
 
 
@@ -238,6 +238,7 @@ func on_event(kind: StringName, pos: Vector2, dir: Vector2, size: float, color: 
 		&"hit_crit": _hit(pos, dir, size, true)
 		&"kill": _kill(pos, size, color)
 		&"explode": _explode(pos, size, color)
+		&"rail": _rail(dir, color)
 
 
 func _count(n: int) -> int:
@@ -286,6 +287,27 @@ func _muzzle(dir2: Vector2, heavy: bool) -> void:
 		_muzzle_light.omni_range = 5.0 * k
 		_muzzle_light.visible = true
 	view.recoil(1.0 if not heavy else 1.4)
+
+
+## 레일건 발사: 포구 섬광 + 화면 흔들림 (광선 자체는 RunView3D 가 fx "rail" 로 그림)
+func _rail(dir2: Vector2, color: Color) -> void:
+	var d: Vector3 = Vector3(dir2.x, 0.0, dir2.y).normalized()
+	var tip: Vector3 = view.muzzle_world(d)
+	var hot: Color = color.lightened(0.5)
+	var fade: Color = Color(color.r, color.g, color.b, 0.0)
+	_spawn(_star, tip, Vector3.ZERO, 0.12, 2.6, 1.6, hot, fade)
+	_spawn(_dot, tip, Vector3.ZERO, 0.16, 2.2, 1.2, Color(1, 1, 1, 0.95), fade)
+	var side: Vector3 = Vector3(-d.z, 0.0, d.x)
+	for i in _count(10):
+		var v: Vector3 = (side * rng.randf_range(-1.0, 1.0) + d * rng.randf_range(0.1, 0.6) + Vector3(0, rng.randf_range(0.0, 0.4), 0)).normalized() * rng.randf_range(8.0, 16.0)
+		_spawn(_streak, tip + d * 0.3, v, rng.randf_range(0.12, 0.22), 0.08, 0.04, hot, fade, Vector3.ZERO, 0.02)
+	if _quality >= 2:
+		_muzzle_light.position = tip + Vector3(0, 0.3, 0)
+		_muzzle_light.light_color = hot
+		_muzzle_light.light_energy = 6.0
+		_muzzle_light.omni_range = 8.0
+		_muzzle_light.visible = true
+	view.shake(0.35)
 
 
 func _hit(pos2: Vector2, dir2: Vector2, size: float, crit: bool) -> void:
