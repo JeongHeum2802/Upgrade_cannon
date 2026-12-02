@@ -1135,10 +1135,11 @@ func _update_bullets(dt: float) -> void:
 		_hit_split_gen = 0
 
 
-func _explode(pos: Vector2, radius: float, dmg: float, crit: bool, primary: bool) -> void:
+## fx_kind: 3D 이펙트 종류. 연쇄 폭발 모듈은 &"explode_chain" (화면 흔들림을 약하게)
+func _explode(pos: Vector2, radius: float, dmg: float, crit: bool, primary: bool, fx_kind: StringName = &"explode") -> void:
 	_add_fx("ring", pos, radius, 0.25, Color(1.0, 0.6, 0.2))
 	Audio.play("explosion", 1.0, -4.0 if radius < 80.0 else 0.0)
-	vfx.emit(&"explode", pos, Vector2.ZERO, radius, Color.WHITE)
+	vfx.emit(fx_kind, pos, Vector2.ZERO, radius, Color.WHITE)
 	for idx in _query(pos, radius):
 		var m: Monster = monsters[idx]
 		if m.dead:
@@ -1292,7 +1293,7 @@ func _boom(pos: Vector2, depth: int) -> void:
 	if depth >= 2:
 		boom_chain_count += 1
 	_boom_killed = false
-	_explode(pos, area(70.0), get_stat("damage") * 2.0 * pow(0.7, depth - 1), false, false)
+	_explode(pos, area(70.0), get_stat("damage") * 2.0 * pow(0.7, depth - 1), false, false, &"explode_chain")
 	var again: bool = _boom_killed and depth < 3 and module_maxed("mod_explode")
 	var next_pos: Vector2 = _boom_kill_pos
 	_boom_depth = prev_depth
