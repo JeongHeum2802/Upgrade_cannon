@@ -29,6 +29,7 @@ description: Upgrade Cannon에 새 대포(차체)를 추가할 때 사용. 차�
 | `starting_skill` | Q 칸 기본 스킬 키 (`CardLibrary.SKILL_INFO` 의 키). 지정하지 않으면 `barrage` |
 | `tags` | 무기 성질: `hits`(명중 판정 있음), `projectile`, `beam`, `sustained`, `area`, `pierce`. 카드의 `needs_tags` 와 맞춰 봅니다. 명중 판정이 있으면 `hits` 를 꼭 넣어야 화염탄·냉각·연쇄 번개가 나옵니다 |
 | `body_color`, `barrel_length`, `barrel_radius` | 외형. 터렛 색조와 포신 크기 (런 화면 `run_view_3d.gd` 와 로드아웃 미리보기 `cannon_preview.gd` 가 읽음) |
+| `turret_model`, `barrel_model` | 포탑·포신 모델 이름 (기본 `cannon_turret`, `cannon_barrel`). 포신을 `""` 로 두면 포탑 모델 하나만 씁니다. 레이저 대포는 `cannon_turret_laser`(떠 있는 결정) + 포신 없음 |
 
 `.tres` 를 손으로 만들면 `ext_resource` 의 script 경로(`res://scripts/data/chassis_def.gd`)를 그대로 둡니다.
 
@@ -68,7 +69,7 @@ description: Upgrade Cannon에 새 대포(차체)를 추가할 때 사용. 차�
 - `params`: 차체 `weapon_params` 를 덮어씀. `"weapon"` 을 바꾸면 발사 방식 자체가 바뀝니다 (`beam` = 즉발 관통 사격).
 - `tags`: 진화로 더해지는 무기 태그 (`CannonRun.weapon_tags()`).
 - `color`: 진화 후 대포 색.
-- `model`(선택): 진화 전용 외형. `{"barrel": "cannon_barrel_<이름>", "barrel_spin": 22.0}` 처럼 적으면 진화하는 순간 포신 모델이 바뀌고, `barrel_spin` 이 있으면 쏘는 동안 포신이 그 속도(rad/s)로 돕니다. 예시는 기본 대포의 `evo_gatling`.
+- `model`(선택): 진화 전용 외형. `{"turret": 포탑 모델, "barrel": 포신 모델, "barrel_spin": 22.0}` 중 필요한 것만 적으면 진화하는 순간 그 모델로 바뀌고(적지 않은 칸은 차체 모델 그대로), `barrel_spin` 이 있으면 쏘는 동안 포신이 그 속도(rad/s)로 돕니다. 예시: 기본 대포 `evo_gatling`(포신), 레이저 `evo_laser_prism`(포탑).
 
 ## 5. 기본 스킬 (Q)
 
@@ -95,7 +96,7 @@ description: Upgrade Cannon에 새 대포(차체)를 추가할 때 사용. 차�
 
 - 대포 아이콘 `assets/ui/icons/icon_ws_chassis_<id>.png`: `tools/blender/build_assets.py` 에 `ws_chassis_<id>()` 그림 함수를 만들고 `WS_ICONS` 에 `("ws_chassis_<id>", 함수)` 를 추가합니다 (`ws_chassis_laser` 참고). 이 대포 전용 연구에 그림이 없으면 이 그림을 대신 씁니다.
 - 다시 만들기: `blender --background --factory-startup --python tools/blender/build_assets.py -- --icons <임시 폴더>` 다음 `python tools/ui/outline_icons.py <임시 폴더> assets/ui/icons` (Pillow 필요).
-- 3D 모델은 공용(`cannon_base`, `cannon_turret`, `cannon_barrel`)을 색과 포신 크기로만 바꿉니다. 전용 모델이 꼭 필요하면 사용자에게 먼저 묻습니다.
+- 3D 모델은 공용(`cannon_base`, `cannon_turret`, `cannon_barrel`)을 색과 포신 크기로만 바꾸는 것이 기본입니다. 전용 포탑·포신이 필요하면 사용자에게 먼저 묻고, `build_assets.py` 의 `build_cannon_turret_laser()` 처럼 만들어 차체의 `turret_model`/`barrel_model` 에 적습니다. 포탑 모델은 실제 크기(m), 원점 = 포탑 회전 중심, 앞 = +X. 발광 부품(`glow=True`, 흰색)은 대포 색으로 빛납니다.
 - 진화 전용 포신: `build_assets.py` 에 `build_cannon_barrel_<이름>()` 을 만들고(기본 포신과 같은 좌표계: 길이 1, 반경 1, +X 방향, 돌릴 거면 X축 대칭) 맨 아래 모델 목록에 넣은 뒤, 진화 카드의 `model.barrel` 에 이름을 적습니다. 그 모델만 다시 만들기: `blender --background --factory-startup --python tools/blender/build_assets.py -- assets/models --only cannon_barrel_<이름>`. 확인: `Godot --path . res://tools/preview/evo_capture.tscn -- <출력.png> <진화 id> [yaw] [pitch] [dist]` (대포 근접 사진, 진화 id 를 `""` 로 주면 진화 전).
 
 ## 9. 봇과 검증

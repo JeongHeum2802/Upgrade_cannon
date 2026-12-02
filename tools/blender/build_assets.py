@@ -600,6 +600,113 @@ def build_cannon_barrel_slug():
     export("cannon_barrel_slug")
 
 
+# 레이저 대포 포탑: 대포 모양 대신 떠 있는 결정 발사기. 포신 없이 포탑 모델 하나로 씁니다 (차체 barrel_model = "").
+# 발광 부품(glow=True)은 흰색으로 두면 Godot에서 대포 색(진화마다 다름)으로 빛납니다. 실제 크기(m), 앞 = +X.
+
+LZ_DARK, LZ_TRIM, LZ_SILVER, LZ_GOLD, LZ_GLOW = "#2a2c34", "#454955", "#b9bec9", "#d6b25a", "#f4fbff"
+LZ_H = 0.3  # 결정이 떠 있는 높이 (포탑 원점 기준)
+
+
+def gem(loc, front, back, radius, color="#f4fbff", glow=True, sides=6, yaw=0.0, roll=0.0):
+    """+X 방향으로 뾰족한 결정 (앞 길이 front, 뒤 길이 back, 가운데 둘레 반경 radius)."""
+    me = bpy.data.meshes.new("gem")
+    bm = bmesh.new()
+    tip_f = bm.verts.new((front, 0, 0))
+    tip_b = bm.verts.new((-back, 0, 0))
+    ring = [bm.verts.new((0, math.cos(i * math.tau / sides + roll) * radius, math.sin(i * math.tau / sides + roll) * radius))
+            for i in range(sides)]
+    for i in range(sides):
+        a, b = ring[i], ring[(i + 1) % sides]
+        bm.faces.new((tip_f, a, b))
+        bm.faces.new((tip_b, b, a))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(me)
+    bm.free()
+    obj = bpy.data.objects.new("gem", me)
+    bpy.context.collection.objects.link(obj)
+    obj.location = loc
+    obj.rotation_euler = (0, 0, math.radians(yaw))
+    return _finish(obj, color, glow, False, 0.0)
+
+
+def ring_x(x, z, radius, minor, color, y=0.0, yaw=0.0, glow=False, seg=24):
+    """X축을 감싸는 고리 (yaw 로 좌우 방향을 돌림)."""
+    return part("torus", (x, y, z), (radius, radius, radius), color, rot=(0, 90, yaw), seg=seg, r2=minor / radius, jitter=0.0, glow=glow)
+
+
+def laser_plinth():
+    # 낮은 원반 받침 + 빛나는 바닥 고리 + 결정 양옆으로 솟은 집게 받침대
+    part("cyl", (0, 0, -0.09), (0.44, 0.44, 0.035), LZ_DARK, seg=24, jitter=0.0)
+    part("cyl", (0, 0, -0.05), (0.36, 0.36, 0.02), LZ_TRIM, seg=24, jitter=0.0)
+    part("torus", (0, 0, -0.035), (0.3, 0.3, 0.3), LZ_GLOW, seg=28, r2=0.06, glow=True, jitter=0.0)
+    for y in (-1, 1):
+        bevel(part("cube", (-0.08, y * 0.34, 0.06), (0.07, 0.04, 0.13), LZ_TRIM, rot=(y * 10, 0, 0), jitter=0.0), 0.02)
+        bevel(part("cube", (-0.04, y * 0.3, LZ_H - 0.02), (0.09, 0.035, 0.03), LZ_DARK, rot=(0, 0, -y * 12), jitter=0.0), 0.012)
+        part("sphere", (-0.08, y * 0.36, 0.2), (0.035, 0.035, 0.035), LZ_GLOW, seg=10, rings=6, glow=True, jitter=0.0)
+
+
+def build_cannon_turret_laser():
+    # 기본: 받침 위에 떠 있는 육각 결정 + 결정을 감싼 고리 + 앞쪽 집속 고리, 주위를 도는 작은 파편 3개
+    laser_plinth()
+    gem((0.0, 0, LZ_H), 0.62, 0.3, 0.17)
+    ring_x(-0.02, LZ_H, 0.25, 0.025, LZ_SILVER)
+    ring_x(0.5, LZ_H, 0.11, 0.02, LZ_SILVER)
+    ring_x(0.66, LZ_H, 0.07, 0.015, LZ_GLOW, glow=True)
+    for i in range(3):
+        a = math.radians(90 + i * 120)
+        gem((-0.16, math.cos(a) * 0.34, LZ_H + math.sin(a) * 0.3), 0.08, 0.06, 0.04, sides=4)
+    export("cannon_turret_laser")
+
+
+def build_cannon_turret_laser_prism():
+    # 프리즘: 가운데 삼각 프리즘 결정에서 부채꼴로 벌어진 작은 결정 3개, 각자 고리를 낌
+    laser_plinth()
+    gem((-0.06, 0, LZ_H), 0.26, 0.28, 0.2, sides=3, roll=math.pi / 2)
+    ring_x(-0.1, LZ_H, 0.25, 0.022, LZ_SILVER)
+    for yaw in (-30, 0, 30):
+        d = math.radians(yaw)
+        x, y = 0.24 + math.cos(d) * 0.2, math.sin(d) * 0.2
+        gem((x, y, LZ_H), 0.3, 0.1, 0.07, sides=4, yaw=yaw)
+        ring_x(x + math.cos(d) * 0.14, LZ_H, 0.08, 0.015, LZ_SILVER, y=y + math.sin(d) * 0.14, yaw=yaw)
+    # 세 갈래를 받치는 부채꼴 테
+    for yaw in (-30, 30):
+        d = math.radians(yaw)
+        bevel(part("cube", (0.22 + math.cos(d) * 0.12, math.sin(d) * 0.12, LZ_H - 0.09), (0.12, 0.014, 0.014), LZ_TRIM,
+                   rot=(0, 0, yaw), jitter=0.0), 0.006)
+    export("cannon_turret_laser_prism")
+
+
+def build_cannon_turret_laser_focus():
+    # 집광 렌즈: 결정 앞에 금테 큰 렌즈와 작은 렌즈를 겹친 망원경 형태
+    laser_plinth()
+    gem((-0.06, 0, LZ_H), 0.3, 0.26, 0.15)
+    ring_x(0.34, LZ_H, 0.27, 0.032, LZ_GOLD)
+    part("sphere", (0.34, 0, LZ_H), (0.05, 0.25, 0.25), LZ_GLOW, seg=20, rings=10, glow=True, smooth=True, jitter=0.0)
+    ring_x(0.66, LZ_H, 0.15, 0.024, LZ_GOLD)
+    part("sphere", (0.66, 0, LZ_H), (0.035, 0.135, 0.135), LZ_GLOW, seg=16, rings=8, glow=True, smooth=True, jitter=0.0)
+    # 두 렌즈를 잇는 받침살 4개 (큰 테에서 작은 테로 좁아짐)
+    for i in range(4):
+        a = math.radians(45 + 90 * i)
+        rr = 0.2
+        y, z = math.cos(a) * rr, LZ_H + math.sin(a) * rr
+        part("cyl", (0.5, y, z), (0.012, 0.012, 0.17), LZ_GOLD, seg=6, rot=(0, 90, 0), jitter=0.0)
+    export("cannon_turret_laser_focus")
+
+
+def build_cannon_turret_laser_pierce():
+    # 관통 광선: 길고 가는 창 결정 + 앞으로 갈수록 작아지는 가속 고리 3개 + 뒤쪽 꼬리 날개
+    laser_plinth()
+    gem((-0.06, 0, LZ_H), 0.98, 0.26, 0.1, sides=4, roll=math.pi / 4)
+    for x, r in ((0.14, 0.18), (0.42, 0.14), (0.68, 0.1)):
+        ring_x(x, LZ_H, r, 0.02, LZ_SILVER)
+        ring_x(x + 0.04, LZ_H, r * 0.9, 0.011, LZ_GLOW, glow=True)
+    for i in range(3):
+        a = math.radians(90 + i * 120)
+        bevel(part("cube", (-0.24, math.cos(a) * 0.13, LZ_H + math.sin(a) * 0.13), (0.1, 0.012, 0.055), LZ_TRIM,
+                   rot=(math.degrees(a) - 90, 0, 0), jitter=0.0), 0.006)
+    export("cannon_turret_laser_pierce")
+
+
 # =====================================================================
 # 환경 (실제 크기 m)
 # =====================================================================
@@ -1379,6 +1486,8 @@ else:
     for fn in (build_slime, build_slime_king, build_zombie, build_golem, build_golem_boss, build_mage,
                build_cannon_base, build_cannon_turret, build_cannon_barrel, build_cannon_barrel_gatling,
                build_cannon_barrel_shotgun, build_cannon_barrel_slug,
+               build_cannon_turret_laser, build_cannon_turret_laser_prism, build_cannon_turret_laser_focus,
+               build_cannon_turret_laser_pierce,
                build_tree_round, build_tree_pine, build_bush, build_rock, build_grass, build_flower,
                build_mountain, build_castle, build_scrap, build_core, build_chip,
                build_cactling, build_scorpion, build_scarab, build_powder_jar, build_giant_scorpion, build_sand_worm,

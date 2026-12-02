@@ -78,12 +78,19 @@ func _build_cannon() -> void:
 	var is_basic: bool = chassis == null or chassis.id == "basic"
 	body.set_shader_parameter("tint", Color.WHITE if is_basic else chassis.body_color)
 	body.set_shader_parameter("recolor", 0.0 if is_basic else 0.75)
-	var head: Mesh = _load_model("cannon_turret", body)
+	var glow: StandardMaterial3D = StandardMaterial3D.new()
+	glow.vertex_color_use_as_albedo = true
+	glow.emission_enabled = true
+	var gc: Color = (Color.WHITE if is_basic else chassis.body_color).lightened(0.2)
+	glow.albedo_color = gc
+	glow.emission = gc
+	var head: Mesh = _load_model(chassis.turret_model if chassis != null else "cannon_turret", body, glow)
 	if head != null:
 		var hi: MeshInstance3D = MeshInstance3D.new()
 		hi.mesh = head
 		turret.add_child(hi)
-	var barrel: Mesh = _load_model("cannon_barrel", stone)
+	var bm: String = chassis.barrel_model if chassis != null else "cannon_barrel"
+	var barrel: Mesh = null if bm == "" else _load_model(bm, stone)
 	if barrel != null:
 		var r: float = RunView3D.TURRET_MODEL_R
 		var blen: float = chassis.barrel_length if chassis != null else 0.75
@@ -95,7 +102,8 @@ func _build_cannon() -> void:
 		turret.add_child(bi)
 
 
-func _load_model(model: String, mat: Material) -> Mesh:
+## glow 를 주면 발광 부품(<이름>_glow 메시)에 그 재질을 씁니다.
+func _load_model(model: String, mat: Material, glow: Material = null) -> Mesh:
 	var path: String = MODEL_DIR + model + ".glb"
 	if not ResourceLoader.exists(path):
 		return null
@@ -108,7 +116,7 @@ func _load_model(model: String, mat: Material) -> Mesh:
 		if mi != null and mi.mesh != null:
 			for s in mi.mesh.get_surface_count():
 				out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, mi.mesh.surface_get_arrays(s))
-				out.surface_set_material(out.get_surface_count() - 1, mat)
+				out.surface_set_material(out.get_surface_count() - 1, glow if glow != null and mi.name.ends_with("_glow") else mat)
 		stack.append_array(n.get_children())
 	root.free()
 	return out if out.get_surface_count() > 0 else null

@@ -36,6 +36,10 @@ const PATHS: Array[String] = [
 @export var body_color: Color = Color(0.7, 0.72, 0.78)
 @export var barrel_length: float = 0.75
 @export var barrel_radius: float = 0.13
+## 포탑·포신 모델 이름 (assets/models/<이름>.glb). 포신을 ""로 두면 포신 없이 포탑 모델만 씁니다.
+## 포탑 모델의 발광 부품(<이름>_glow)은 대포 색으로 빛납니다.
+@export var turret_model: String = "cannon_turret"
+@export var barrel_model: String = "cannon_barrel"
 
 
 static func all() -> Array[ChassisDef]:
