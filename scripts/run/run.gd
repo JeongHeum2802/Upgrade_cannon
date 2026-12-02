@@ -175,6 +175,7 @@ var drone_timer: float = 0.0
 var static_timer: float = 0.0
 var drone_wing_shots: int = 0 ## 궤도 드론 5단계(편대 비행)에서 늘어난 5~7번째 드론 발사 수 (모듈 시험용)
 var static_high_pulses: int = 0 ## 방전 방벽 5단계(고압 방전) 방전 수 (모듈 시험용)
+var hourglass_rewinds: int = 0 ## 모래시계 5단계(시간 되감기) 발동 수 (모듈 시험용)
 var corrode_armor_ignored: int = 0 ## 부식탄 5단계(장갑 용해)로 방어력을 무시한 피해 수 (모듈 시험용)
 var overheat_time: float = 0.0
 var aiming_skill: int = -1
@@ -1487,8 +1488,28 @@ func cast_skill(idx: int, at: Vector2) -> void:
 		"lock_on":
 			lock_on_time = 10.0
 			Audio.play("overdrive", 0.8)
-	skill_cd[s] = float(CardLibrary.SKILL_INFO[s]["cooldown"])
+	skill_cd[s] = skill_cooldown(s)
+	# 모래시계 5단계 (시간 되감기): 20% 확률로 쿨타임이 바로 다시 참
+	if module_maxed("mod_hourglass") and rng.randf() < HOURGLASS_REWIND_CHANCE:
+		skill_cd[s] = 0.0
+		hourglass_rewinds += 1
+		_add_fx("ring", CANNON_POS, area(70.0), 0.5, Color(1.0, 0.82, 0.4))
+		_add_float(CANNON_POS + Vector2(0, -110), "시간 되감기!", Color(1.0, 0.85, 0.45))
 	vfx.emit(&"cast", CANNON_POS, Vector2.ZERO, 0.0, RunVfx3D.CAST_COLORS.get(s, Color.WHITE))
+
+
+## 모래시계 모듈: 단계별 스킬 쿨타임 감소율 (1~5단계)
+const HOURGLASS_CD_CUT: Array[float] = [0.10, 0.20, 0.30, 0.35, 0.40]
+const HOURGLASS_REWIND_CHANCE: float = 0.2
+
+
+## 스킬 쿨타임 (모래시계 감소를 적용한 값)
+func skill_cooldown(s: String) -> float:
+	var base: float = float(CardLibrary.SKILL_INFO[s]["cooldown"])
+	var lv: int = module_level("mod_hourglass")
+	if lv <= 0:
+		return base
+	return base * (1.0 - HOURGLASS_CD_CUT[mini(lv, HOURGLASS_CD_CUT.size()) - 1])
 
 
 ## 포화 지대 (박격포 기본 스킬): 6초 동안 지정한 곳(반경 120)에 0.3초마다 포탄 한 발 (반경 50, 공격력 ×2.5)

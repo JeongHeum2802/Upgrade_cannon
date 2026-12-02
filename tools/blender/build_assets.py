@@ -1558,6 +1558,27 @@ def mod_static_icon():
 MOD_ICONS += [("mod_corrode", mod_corrode_icon), ("mod_drone", mod_drone_icon), ("mod_static", mod_static_icon)]
 
 
+def mod_hourglass_icon():
+    # 놋쇠 받침 둘에 나무 기둥, 유리 구 두 개 사이로 떨어지는 금빛 모래
+    for z in (0.04, 0.96):
+        bevel(part("cyl", (0, 0, z), (0.36, 0.36, 0.045), "#d9a441", seg=20, jitter=0.0), 0.015)
+    for sx in (-1, 1):
+        part("cyl", (sx * 0.3, -0.02, 0.5), (0.035, 0.035, 0.44), "#8a5a32", seg=8, jitter=0.0)
+    part("sphere", (0, 0, 0.72), (0.23, 0.1, 0.21), "#cfeefc", seg=18, rings=10, smooth=True, jitter=0.0)
+    part("sphere", (0, 0, 0.28), (0.23, 0.1, 0.21), "#cfeefc", seg=18, rings=10, smooth=True, jitter=0.0)
+    part("cyl", (0, 0, 0.5), (0.05, 0.05, 0.06), "#cfeefc", seg=10, jitter=0.0)
+    # 위쪽에 남은 모래, 아래쪽에 쌓인 모래 더미, 가운데로 흐르는 모래 줄기
+    part("sphere", (0, -0.08, 0.65), (0.17, 0.04, 0.1), "#f2c14e", seg=12, rings=6, smooth=True, glow=True, jitter=0.0)
+    part("cone", (0, -0.08, 0.18), (0.2, 0.04, 0.1), "#f2c14e", seg=14, depth=2.0, glow=True, jitter=0.0)
+    part("cube", (0, -0.09, 0.4), (0.014, 0.01, 0.14), "#ffd877", glow=True, jitter=0.0)
+    for (x, z) in [(-0.13, 0.82), (0.12, 0.34)]:
+        part("sphere", (x, -0.11, z), (0.03, 0.01, 0.05), "#ffffff", seg=8, rings=4, smooth=True, glow=True, jitter=0.0)
+
+
+MOD_ICONS.append(("mod_hourglass", mod_hourglass_icon))
+WS_ICONS.append(("ws_module_hourglass", mod_hourglass_icon))  # 작업장 연구 칸 (같은 그림)
+
+
 def skill_repair_icon():
     # 주황 렌치 + 초록 십자
     part("cube", (0.12, 0, 0.6), (0.11, 0.04, 0.32), "#38c36b", glow=True, jitter=0.0)
