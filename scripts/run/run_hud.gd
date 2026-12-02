@@ -584,11 +584,7 @@ func _process(_delta: float) -> void:
 	var evo_name: String = "진화 Lv %d" % run.cfg.evolution_level
 	if run.evolution != "":
 		evo_name = String(CardLibrary.find(run.evolution)["name"])
-	var extra: String = ""
-	var laser: WeaponLaser = run.weapon as WeaponLaser
-	if laser != null:
-		extra = " · 증폭 ×%.1f" % laser.amplification()
-	chassis_label.text = "%s · %s%s" % [run.chassis.display_name, evo_name, extra]
+	chassis_label.text = "%s · %s" % [run.chassis.display_name, evo_name]
 	var every: int = run.cfg.card_every_levels
 	var left: int = run.levels_to_next_card()
 	card_bar.max_value = every
@@ -733,7 +729,7 @@ const SKILL_ART: Dictionary = {
 	"beam_expand": "skill_beam_expand", "shell_zone": "skill_shell_zone",
 	"repair": "skill_repair", "decoy": "skill_decoy", "salvage_rush": "skill_salvage_rush",
 	"burst_rounds": "skill_burst_rounds", "bullet_storm": "skill_bullet_storm", "snipe": "skill_snipe",
-	"ramp_lock": "skill_ramp_lock", "sweep": "skill_sweep", "discharge": "skill_discharge",
+	"sweep": "skill_sweep", "discharge": "skill_discharge",
 	"gravity_shell": "skill_gravity_shell", "creeping": "skill_creeping", "lock_on": "skill_lock_on",
 }
 
