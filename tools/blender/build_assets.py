@@ -564,6 +564,42 @@ def build_cannon_barrel_gatling():
     export("cannon_barrel_gatling")
 
 
+def build_cannon_barrel_shotgun():
+    # 산탄포: 짧고 넓은 몸통 + 옆으로 나란한 굵은 나팔 총구 3개
+    # (Godot에서 길이보다 반경이 훨씬 작게 스케일되니 총열은 굵고 짧게 만듭니다)
+    black, steel, copper = "#1f1f23", "#3a3b42", "#b0603a"
+    bevel(part("cube", (0.2, 0, 0), (0.2, 1.22, 0.7), steel, jitter=0.0), 0.08, 2)
+    part("cube", (0.2, 0, 0.0), (0.21, 1.24, 0.12), copper, jitter=0.0)
+    for y in (-0.8, 0.0, 0.8):
+        part("cyl", (0.56, y, 0), (0.38, 0.38, 0.2), black, seg=12, rot=(0, 90, 0), smooth=True, jitter=0.0)
+        part("cone", (0.83, y, 0), (1.0, 1.0, 0.08), black, seg=12, depth=2.0, r1=0.38, r2=0.56,
+             rot=(0, 90, 0), smooth=True, jitter=0.0)
+        part("cyl", (0.915, y, 0), (0.58, 0.58, 0.012), copper, seg=12, rot=(0, 90, 0), jitter=0.0)
+        part("cyl", (0.925, y, 0), (0.4, 0.4, 0.006), "#0a0a0c", seg=12, rot=(0, 90, 0), jitter=0.0)
+    # 총열 셋을 묶는 띠
+    part("cube", (0.6, 0, 0), (0.035, 1.22, 0.42), copper, jitter=0.0)
+    export("cannon_barrel_shotgun")
+
+
+def build_cannon_barrel_slug():
+    # 중포탄: 굵고 무거운 포신 + 보강 띠와 볼트 + 옆구멍이 난 네모 포구 제동기
+    black, steel, bolt = "#1f1f23", "#3a3b42", "#8c8e96"
+    part("cone", (0.45, 0, 0), (1.0, 1.0, 0.45), black, seg=18, depth=2.0, r1=1.35, r2=1.05,
+         rot=(0, 90, 0), smooth=True, jitter=0.0)
+    for x, rr in ((0.08, 1.45), (0.42, 1.28)):
+        part("cyl", (x, 0, 0), (rr, rr, 0.06), steel, seg=18, rot=(0, 90, 0), jitter=0.0)
+        for i in range(8):
+            a = i * math.tau / 8
+            part("sphere", (x, math.cos(a) * rr, math.sin(a) * rr), (0.07, 0.09, 0.09), bolt, seg=6, rings=4, jitter=0.0)
+    # 포구 제동기: 네모 블록 + 양옆 구멍(어두운 판)
+    bevel(part("cube", (0.97, 0, 0), (0.1, 1.3, 1.15), steel, jitter=0.0), 0.04, 2)
+    for y in (-1.31, 1.31):
+        for x in (0.93, 1.01):
+            part("cube", (x, y, 0), (0.025, 0.01, 0.75), "#0a0a0c", jitter=0.0)
+    part("cyl", (1.075, 0, 0), (0.75, 0.75, 0.01), "#0a0a0c", seg=16, rot=(0, 90, 0), jitter=0.0)
+    export("cannon_barrel_slug")
+
+
 # =====================================================================
 # 환경 (실제 크기 m)
 # =====================================================================
@@ -1342,6 +1378,7 @@ else:
     only = argv[argv.index("--only") + 1].split(",") if "--only" in argv else None
     for fn in (build_slime, build_slime_king, build_zombie, build_golem, build_golem_boss, build_mage,
                build_cannon_base, build_cannon_turret, build_cannon_barrel, build_cannon_barrel_gatling,
+               build_cannon_barrel_shotgun, build_cannon_barrel_slug,
                build_tree_round, build_tree_pine, build_bush, build_rock, build_grass, build_flower,
                build_mountain, build_castle, build_scrap, build_core, build_chip,
                build_cactling, build_scorpion, build_scarab, build_powder_jar, build_giant_scorpion, build_sand_worm,
